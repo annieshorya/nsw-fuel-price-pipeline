@@ -17,4 +17,5 @@ seaborn==0.13.2
 # Warehouse, transformation and tests (2026 extension)
 psycopg2-binary>=2.9
 dbt-postgres>=1.10
+dbt-snowflake>=1.10        # only needed for: dbt build --target snowflake
 pytest>=7

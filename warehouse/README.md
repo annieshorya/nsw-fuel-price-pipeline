@@ -10,9 +10,9 @@ flowchart LR
   A["FuelCheck API<br/>(publisher.py snapshot CSV)"] --> S[("Snowflake stage<br/>RAW.LANDING")]
   H["NSW monthly price history<br/>(XLSX saved as CSV)"] --> S
   S -- "COPY INTO" --> R["RAW<br/>text tables + load metadata"]
-  R --> ST["STAGING views<br/>typed, de-duplicated,<br/>bad rows labelled"]
+  R -- "dbt build --target snowflake" --> ST["STAGING views<br/>typed, de-duplicated,<br/>bad rows labelled"]
   ST --> M["MARTS<br/>star schema"]
-  ST --> Q["05 data-quality tests"]
+  ST --> Q["dbt tests + 05 findings"]
   M --> P["Power BI dashboard<br/>(read-only role + token)"]
 ```
 
@@ -23,12 +23,46 @@ flowchart LR
 | 1 | `snowflake/01_setup.sql` | XS warehouse (auto-suspend 60s), `FUEL_DB`, schemas `RAW` / `STAGING` / `MARTS` |
 | 2 | *Snowsight upload* | Upload CSVs to stage `RAW.LANDING` (see below) |
 | 3 | `snowflake/02_load_raw.sql` | File format, stage, raw tables, `COPY INTO` |
-| 4 | `snowflake/03_staging.sql` | Typing, cleaning, de-duplication, `dq_issue` labels, history→station matching |
-| 5 | `snowflake/04_marts.sql` | Dimensions + facts for Power BI, `DQ_SUMMARY` view |
-| 6 | `snowflake/05_data_quality_checks.sql` | Test suite (all should PASS) + findings |
-| 7 | `snowflake/06_powerbi_access.sql` | `BI_READER` role + programmatic access token for Power BI |
+| 4 | `dbt build --target snowflake` | Staging views + marts + dbt tests (see [Run dbt on Snowflake](#run-dbt-on-snowflake)) |
+| 5 | `snowflake/05_data_quality_checks.sql` | Extra checks + findings (all should PASS) |
+| 6 | `snowflake/06_powerbi_access.sql` | `BI_READER` role + programmatic access token for Power BI |
 
-Re-run steps 3 → 6 whenever new files are added. `COPY INTO` skips files it has already loaded.
+Re-run steps 3 → 5 whenever new files are added. `COPY INTO` skips files it has already loaded.
+
+`snowflake/03_staging.sql` and `04_marts.sql` are the original hand-run versions of step 4. dbt now builds
+the same objects (same names and columns, plus a few extras), so they are kept for reference only.
+
+## Run dbt on Snowflake
+
+The dbt project in [`../dbt/fuel_dbt/`](../dbt/fuel_dbt/) runs on both warehouses. Adapter differences
+(safe casts, regexes) live in its `macros/` via `adapter.dispatch`; the price-history models
+(`models/*/history/`) are Snowflake-only because only Snowflake has `RAW.PRICE_HISTORY`.
+
+1. **Key-pair auth** (new accounts force MFA on password sign-in, which dbt can't answer). Outside the repo:
+   ```bash
+   openssl genrsa 2048 | openssl pkcs8 -topk8 -v2 des3 -inform PEM -out rsa_key.p8
+   openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub
+   ```
+   Then in Snowsight: `ALTER USER <you> SET RSA_PUBLIC_KEY='<rsa_key.pub body, no BEGIN/END lines>';`
+2. **Environment variables** (PowerShell shown):
+   ```powershell
+   $env:SNOWFLAKE_ACCOUNT = "<orgname-accountname>"     # Snowsight: account menu > Connect a tool
+   $env:SNOWFLAKE_USER = "<you>"
+   $env:SNOWFLAKE_PRIVATE_KEY_PATH = "C:\keys\rsa_key.p8"
+   $env:SNOWFLAKE_PRIVATE_KEY_PASSPHRASE = "<passphrase>"
+   ```
+   Role / warehouse / database default to `SYSADMIN` / `FUEL_WH` / `FUEL_DB`.
+3. **Build:**
+   ```bash
+   pip install dbt-snowflake
+   cd dbt/fuel_dbt
+   cp profiles.yml.example profiles.yml
+   dbt debug --profiles-dir . --target snowflake    # checks the connection
+   dbt build --profiles-dir . --target snowflake    # seed + 10 models + 28 tests
+   ```
+
+dbt replaces the objects 03/04 created. `DQ_SUMMARY` becomes a table rather than a view, and
+`BI_READER`'s future grants in `06` cover the rebuilt tables.
 
 ## Setup
 
@@ -43,7 +77,7 @@ Re-run steps 3 → 6 whenever new files are added. `COPY INTO` skips files it ha
      column as `yyyy-mm-dd hh:mm:ss` → **Save As → CSV UTF-8** with a lower-case name like
      `fuelcheck_pricehistory_aug2025.csv`. Expected columns, in this order:
      `ServiceStationName, Address, Suburb, Postcode, Brand, FuelCode, PriceUpdatedDate, Price`.
-4. Run Parts B and C of `02_load_raw.sql`, then `03`, `04`, `05`, `06` in order.
+4. Run Parts B and C of `02_load_raw.sql`, then `dbt build --target snowflake` (above), then `05` and `06`.
 5. Build the dashboard: see [`../powerbi/README.md`](../powerbi/README.md).
 
 ## Data model (MARTS)
@@ -56,7 +90,7 @@ Re-run steps 3 → 6 whenever new files are added. `COPY INTO` skips files it ha
 | `FCT_CURRENT_PRICE` | station × fuel (latest price in the snapshot) | API snapshot |
 | `FCT_PRICE_CHANGE` | one row per price change | monthly history |
 | `FCT_DAILY_PRICE` | station × fuel × day, last known price carried forward | monthly history |
-| `DQ_SUMMARY` (view) | rows passed / excluded, by reason | staging |
+| `DQ_SUMMARY` | rows passed / excluded, by reason | staging |
 
 ## Design decisions
 
@@ -82,11 +116,11 @@ Re-run steps 3 → 6 whenever new files are added. `COPY INTO` skips files it ha
 ## Related layers in this repo
 
 - **PostgreSQL + dbt** (`warehouse/postgres/`, `../dbt/fuel_dbt/`): the same raw → staging → marts design
-  running locally in Docker, with dbt tests. Porting the dbt project to a Snowflake target is the next step.
+  running locally in Docker. The same dbt project also targets Snowflake (`--target snowflake`).
 - **Orchestration** (`../orchestration/airflow/`): hourly extract → load → `dbt build` DAG (work in progress).
 - **Cloud ingestion** (`../cloud/aws/`): Lambda → S3 raw zone, which a Snowflake external stage can read (work in progress).
 
 ## Next steps
 
-- Point dbt at Snowflake (profile + `snowflake__` versions of the safe-cast macros) and retire the hand-run 03/04 scripts.
+- Run `dbt build --target snowflake` against the trial account and record the results here.
 - Switch to incremental loads (Snowpipe from the S3 raw zone, incremental dbt models).

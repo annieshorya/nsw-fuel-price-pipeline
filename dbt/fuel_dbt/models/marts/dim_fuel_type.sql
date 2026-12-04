@@ -8,9 +8,11 @@ with known as (
 
 seen as (
 
-    select distinct fuel_code
-    from {{ ref('stg_api_prices') }}
-    where fuel_code is not null
+    select distinct fuel_code from {{ ref('stg_api_prices') }} where fuel_code is not null
+    {% if price_history_enabled() -%}
+    union
+    select fuel_code from {{ ref('stg_price_history') }} where fuel_code is not null
+    {%- endif %}
 
 )
 

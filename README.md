@@ -30,8 +30,9 @@ flowchart LR
 | Batch collection + cleaning (course, team) | `stage1-data-collection/` | Done |
 | Real-time MQTT stream + Streamlit dashboard (course, team) | `stage2-realtime-pipeline/` | Done |
 | PostgreSQL warehouse + idempotent loader | `warehouse/postgres/`, `docker-compose.yml` | Done, tested |
-| dbt models (staging → star schema) + data tests | `dbt/fuel_dbt/` | Done: 16 data tests pass on the sample snapshot |
+| dbt models (staging → star schema) + data tests | `dbt/fuel_dbt/` | Done on Postgres: 16 data tests pass on the sample snapshot |
 | Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Written, being run on a Snowflake trial |
+| dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Compiles; not yet run against the trial account |
 | Power BI dashboard | `powerbi/` | In progress |
 | Airflow orchestration | `orchestration/airflow/` | DAG written, not yet deployed |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
@@ -82,7 +83,9 @@ in `raw.load_log`, so re-runs don't duplicate data.
 
 **Warehouse: Snowflake + Power BI** (`warehouse/snowflake/`, `powerbi/`). The same raw → staging → marts
 design in Snowflake (stage + `COPY INTO`, read-only BI role with token auth), plus the monthly
-price-history tables for trend analysis. See [`warehouse/README.md`](warehouse/README.md).
+price-history tables for trend analysis. The dbt project builds the Snowflake staging and marts too
+(`dbt build --target snowflake`, key-pair auth). Adapter differences are handled by `adapter.dispatch`
+macros. See [`warehouse/README.md`](warehouse/README.md).
 
 **Orchestration and cloud (work in progress).** An hourly Airflow DAG (extract → load → `dbt build`) replaces
 the `while True: sleep(60)` loop. An AWS SAM template deploys a Lambda that lands raw JSON in a private S3

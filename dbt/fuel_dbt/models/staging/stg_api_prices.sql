@@ -1,6 +1,10 @@
 -- Typed, cleaned, de-duplicated API snapshot (one row per station x fuel type).
 -- Bad rows are LABELLED in dq_issue, not dropped; marts keep dq_issue is null.
--- Port of warehouse/snowflake/03_staging.sql (STG_API_PRICES) to Postgres.
+-- Runs on Postgres and Snowflake: casts and regexes go through macros/ (adapter.dispatch).
+
+-- The raw AdBlue column was named differently in the two landing tables.
+{% set adblue_col = 'is_adblue_available' if target.type == 'snowflake' else 'isadblueavailable' %}
+
 with source as (
 
     select * from {{ source('raw', 'api_price_snapshot') }}
@@ -13,17 +17,17 @@ typed as (
         trim(stationid)                                                           as station_id,
         trim(code)                                                                as station_code,
         -- strip "(Members Only)" and collapse repeated spaces
-        trim(regexp_replace(regexp_replace(name, '\(Members Only\)', '', 'gi'), '\s+', ' ', 'g')) as station_name,
+        {{ squish(regex_replace_all('name', '[(]Members Only[)]', '', case_insensitive=true)) }} as station_name,
         upper(name) like '%(MEMBERS ONLY)%'                                       as is_members_only,
         trim(brand)                                                               as brand,
         trim(address)                                                             as address,
         -- "208-212 Pacific Hwy North, Coffs Harbour NSW 2450" -> Coffs Harbour / NSW / 2450
-        initcap(trim((regexp_match(address, ',\s*([^,]*)\s+(?:NSW|ACT)\s+[0-9]{4}\s*$'))[1])) as suburb,
-        (regexp_match(address, '(NSW|ACT)\s+[0-9]{4}\s*$'))[1]                    as state,
-        (regexp_match(address, '([0-9]{4})\s*$'))[1]                              as postcode,
+        initcap(trim({{ regex_extract('address', ',[[:space:]]*([^,]*)[[:space:]]+(NSW|ACT)[[:space:]]+[0-9]{4}[[:space:]]*$', 1) }})) as suburb,
+        {{ regex_extract('address', '(NSW|ACT)[[:space:]]+[0-9]{4}[[:space:]]*$', 1) }} as state,
+        {{ regex_extract('address', '([0-9]{4})[[:space:]]*$', 1) }}              as postcode,
         {{ safe_double('latitude') }}                                             as latitude,
         {{ safe_double('longitude') }}                                            as longitude,
-        {{ safe_boolean('isadblueavailable') }}                                   as has_adblue,
+        {{ safe_boolean(adblue_col) }}                                            as has_adblue,
         upper(trim(fueltype))                                                     as fuel_code,
         {{ safe_numeric('price') }}                                               as price_cents,
         {{ safe_timestamp_dmy('lastupdated') }}                                   as last_updated_at,
@@ -68,6 +72,8 @@ select
     last_updated_at,
     source_file,
     loaded_at,
+    -- used to match price-history rows (which have no station id) to API stations
+    upper(station_name) || '|' || coalesce(postcode, '????')                  as match_key,
     -- same price on 3+ fuel types at the same second looks like a placeholder, not a real price
     count(*) over (partition by station_id, last_updated_at, price_cents) >= 3 as is_suspect_placeholder,
     case

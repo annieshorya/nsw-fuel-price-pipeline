@@ -1,0 +1,33 @@
+version: 2
+
+# Snowflake only (see dbt_project.yml). Tests here are skipped on Postgres with the models.
+models:
+  - name: dim_date
+    description: Calendar table covering every date in the snapshot and the price history.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: fct_price_change
+    description: One row per price change event from the monthly FuelCheck history files.
+    columns:
+      - name: station_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_id
+      - name: fuel_code
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fuel_type')
+                field: fuel_code
+
+  - name: fct_daily_price
+    description: Price each station charged each day, last known price carried forward.
+    columns:
+      - name: price_cents
+        tests: [not_null]

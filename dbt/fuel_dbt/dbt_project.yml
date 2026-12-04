@@ -1,5 +1,5 @@
 name: fuel_dbt
-version: "0.1.0"
+version: "0.2.0"
 config-version: 2
 profile: fuel_dbt
 
@@ -10,22 +10,30 @@ macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+# Runs on two targets (profiles.yml.example):
+#   dev       -> local Postgres  (API snapshot only)
+#   snowflake -> FUEL_DB         (API snapshot + monthly price history)
+# Adapter differences live in macros/ (adapter.dispatch); the history/ folders are Snowflake-only.
 models:
   fuel_dbt:
     staging:
       +schema: staging
       +materialized: view
+      history:
+        +enabled: "{{ target.type == 'snowflake' }}"   # keep in step with macros/price_history_enabled.sql
     marts:
       +schema: marts
       +materialized: table
+      history:
+        +enabled: "{{ target.type == 'snowflake' }}"
 
 seeds:
   fuel_dbt:
     +schema: marts
     fuel_types:
       +column_types:
-        fuel_code: text
-        fuel_name: text
-        fuel_group: text
+        fuel_code: varchar
+        fuel_name: varchar
+        fuel_group: varchar
         is_liquid_fuel: boolean
         sort_order: integer

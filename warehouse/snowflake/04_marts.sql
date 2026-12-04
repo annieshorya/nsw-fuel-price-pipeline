@@ -1,6 +1,9 @@
 -- =====================================================================
 -- 04_marts.sql  —  star schema for Power BI (MARTS layer)
 --
+-- SUPERSEDED: `dbt build --target snowflake` (dbt/fuel_dbt) now builds these
+-- tables. Kept for reference; see warehouse/README.md "Run dbt on Snowflake".
+--
 --                      DIM_DATE
 --                         |
 --   DIM_STATION —— FCT_CURRENT_PRICE   (API snapshot: latest price per station x fuel)

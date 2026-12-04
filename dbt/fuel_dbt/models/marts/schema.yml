@@ -2,14 +2,22 @@ version: 2
 
 models:
   - name: dim_station
-    description: One row per fuel station (API station id).
+    description: >
+      One row per fuel station (API station id). On Snowflake, also price-history stations that
+      could not be matched to exactly one API station ("H-" ids, no coordinates).
     columns:
       - name: station_id
         tests: [unique, not_null]
       - name: latitude
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "station_source = 'API'"
       - name: longitude
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "station_source = 'API'"
 
   - name: dim_fuel_type
     description: Fuel codes with readable names and the is_liquid_fuel flag.
@@ -38,4 +46,4 @@ models:
         tests: [not_null]
 
   - name: dq_summary
-    description: Row counts passed / excluded by data-quality reason.
+    description: Row counts passed / excluded by source and data-quality reason.

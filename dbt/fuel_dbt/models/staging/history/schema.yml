@@ -1,0 +1,32 @@
+version: 2
+
+# Snowflake only (see dbt_project.yml).
+models:
+  - name: stg_price_history
+    description: Typed, de-duplicated monthly price history; dq_issue labels rows the marts exclude.
+    columns:
+      - name: dq_issue
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - missing station name
+                  - missing or invalid postcode
+                  - missing fuel type
+                  - unparseable timestamp
+                  - unparseable price
+                  - price outside 50-500 c/L
+
+  - name: stg_history_station_map
+    description: History station -> API station id (or an "H-" id when unmatched / ambiguous).
+    columns:
+      - name: hist_station_key
+        tests: [unique, not_null]
+      - name: match_status
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - matched to API station
+                  - ambiguous (several API stations share name + postcode)
+                  - no API match

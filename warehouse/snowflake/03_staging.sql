@@ -1,6 +1,9 @@
 -- =====================================================================
 -- 03_staging.sql  —  typed, cleaned, de-duplicated views (STAGING layer)
 --
+-- SUPERSEDED: `dbt build --target snowflake` (dbt/fuel_dbt) now builds these
+-- views. Kept for reference; see warehouse/README.md "Run dbt on Snowflake".
+--
 -- Rule of this layer: bad rows are LABELLED (dq_issue column), not
 -- silently dropped. Marts keep only rows where dq_issue IS NULL, and
 -- 05_data_quality_checks.sql reports how many rows failed and why.

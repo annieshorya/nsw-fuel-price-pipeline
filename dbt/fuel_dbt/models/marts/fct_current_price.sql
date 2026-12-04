@@ -12,11 +12,11 @@ with base as (
 select
     station_id,
     fuel_code,
-    last_updated_at::date                                           as price_date,
+    cast(last_updated_at as date)                                          as price_date,
     last_updated_at,
     price_cents,
-    (snapshot_as_at::date - last_updated_at::date)                  as days_since_update,
-    (snapshot_as_at::date - last_updated_at::date) > 30             as is_stale,
+    {{ dbt.datediff('last_updated_at', 'snapshot_as_at', 'day') }}         as days_since_update,
+    {{ dbt.datediff('last_updated_at', 'snapshot_as_at', 'day') }} > 30    as is_stale,   -- not touched in 30+ days
     is_suspect_placeholder,
     snapshot_as_at,
     source_file
