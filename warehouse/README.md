@@ -47,11 +47,17 @@ The dbt project in [`../dbt/fuel_dbt/`](../dbt/fuel_dbt/) runs on both warehouse
 2. **Environment variables** (PowerShell shown):
    ```powershell
    $env:SNOWFLAKE_ACCOUNT = "<orgname-accountname>"     # Snowsight: account menu > Connect a tool
-   $env:SNOWFLAKE_USER = "<you>"
+   $env:SNOWFLAKE_USER = "<LOGIN_NAME>"                 # see note below
    $env:SNOWFLAKE_PRIVATE_KEY_PATH = "C:\keys\rsa_key.p8"
-   $env:SNOWFLAKE_PRIVATE_KEY_PASSPHRASE = "<passphrase>"
+   $env:SNOWFLAKE_PRIVATE_KEY_PASSPHRASE = "<passphrase>"   # omit if the key is unencrypted
    ```
    Role / warehouse / database default to `SYSADMIN` / `FUEL_WH` / `FUEL_DB`.
+
+   **If `dbt debug` says `JWT token is invalid`:** run `DESC USER <name>` and check two rows.
+   `RSA_PUBLIC_KEY_FP` must match your key's fingerprint, and `SNOWFLAKE_USER` must be the
+   **`LOGIN_NAME`** (on trial accounts this is often your email), not the user's `NAME`. If the
+   user's `NAME` is lower case (created with quotes), `ALTER USER` needs the quotes too:
+   `ALTER USER "name" SET RSA_PUBLIC_KEY=...`.
 3. **Build:**
    ```bash
    pip install dbt-snowflake

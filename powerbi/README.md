@@ -17,8 +17,9 @@ Built on the Snowflake `MARTS` star schema (see [`../warehouse/README.md`](../wa
    *Connect a tool to Snowflake* and copy it. Looks like `xxxxxxx.snowflakecomputing.com`.
 3. **Warehouse:** `FUEL_WH`. Under *Advanced options* set **Role** `BI_READER` and **Database** `FUEL_DB`.
 4. **Data connectivity mode:** Import.
-5. Credentials, *Snowflake* tab: **User name** = your Snowflake username,
-   **Password** = the token from `06_powerbi_access.sql` (not your normal password).
+5. Credentials, *Snowflake* tab: **User name** = your Snowflake login name (`LOGIN_NAME` in
+   `DESC USER`; often your email), **Password** = the token from `06_powerbi_access.sql`
+   (not your normal password).
 6. In the Navigator open `FUEL_DB → MARTS` and tick:
    `DIM_DATE`, `DIM_FUEL_TYPE`, `DIM_STATION`, `FCT_CURRENT_PRICE`, `DQ_SUMMARY`
    (+ `FCT_DAILY_PRICE`, `FCT_PRICE_CHANGE` if you loaded price history) → **Load**.

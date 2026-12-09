@@ -32,7 +32,7 @@ fuel_dbt:
     snowflake:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"          # e.g. abcdefg-xy12345 (Snowsight: account menu > Connect a tool)
-      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"                # the LOGIN_NAME from DESC USER (often your email)
       private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
       private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
       role: "{{ env_var('SNOWFLAKE_ROLE', 'SYSADMIN') }}"    # SYSADMIN owns FUEL_DB (01_setup.sql)

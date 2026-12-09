@@ -10,6 +10,7 @@ dbt/fuel_dbt/target/
 dbt/fuel_dbt/logs/
 dbt/fuel_dbt/dbt_packages/
 dbt/fuel_dbt/profiles.yml
+dbt/fuel_dbt/.user.yml
 logs/
 
 # tests / tooling

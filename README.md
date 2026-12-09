@@ -16,9 +16,11 @@ flowchart LR
   API --> CLIENT["ingestion/<br/>fuelcheck_client.py"]
   CLIENT --> PG[("PostgreSQL<br/>raw schema")]
   CLIENT -. "Lambda (WIP)" .-> S3[("S3 raw zone")]
-  PG --> DBT["dbt<br/>staging → marts<br/>+ 16 tests"]
-  CSV["snapshot / history CSVs"] --> SF[("Snowflake<br/>RAW → STAGING → MARTS")]
-  SF --> PBI["Power BI"]
+  PG --> DBT["dbt<br/>staging → marts<br/>+ data tests"]
+  CSV["snapshot / history CSVs"] --> SF[("Snowflake<br/>RAW")]
+  SF --> DBT
+  DBT --> MARTS[("Snowflake<br/>STAGING → MARTS")]
+  MARTS --> PBI["Power BI"]
   AF["Airflow DAG (WIP)<br/>hourly"] -.-> CLIENT
   AF -.-> DBT
 ```
@@ -31,9 +33,9 @@ flowchart LR
 | Real-time MQTT stream + Streamlit dashboard (course, team) | `stage2-realtime-pipeline/` | Done |
 | PostgreSQL warehouse + idempotent loader | `warehouse/postgres/`, `docker-compose.yml` | Done, tested |
 | dbt models (staging → star schema) + data tests | `dbt/fuel_dbt/` | Done on Postgres: 16 data tests pass on the sample snapshot |
-| Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Written, being run on a Snowflake trial |
-| dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Compiles; not yet run against the trial account |
-| Power BI dashboard | `powerbi/` | In progress |
+| Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Done, running on a Snowflake trial (10,432 rows loaded) |
+| dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass (seed, 10 models, 28 tests); history tables await monthly files |
+| Power BI dashboard | `powerbi/` | Page 1 (current prices) built on Snowflake via a read-only role + token; trends page needs price history |
 | Airflow orchestration | `orchestration/airflow/` | DAG written, not yet deployed |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 
