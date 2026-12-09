@@ -79,10 +79,17 @@ dbt replaces the objects 03/04 created. `DQ_SUMMARY` becomes a table rather than
    **Catalog → Database Explorer** (older layout: **Data → Databases**) → `FUEL_DB` → `RAW` → Stages → `LANDING` → **+ Files**
    - Always: `stage2-realtime-pipeline/sample-data/fuelPrice_data.csv`
    - Optional (for the trends page): 2–3 recent months from the NSW FuelCheck dataset on data.nsw.gov.au.
-     Open each XLSX in Excel → make sure row 1 is the header row → format the `PriceUpdatedDate`
-     column as `yyyy-mm-dd hh:mm:ss` → **Save As → CSV UTF-8** with a lower-case name like
-     `fuelcheck_pricehistory_aug2025.csv`. Expected columns, in this order:
+     Save the XLSX files in `warehouse/snowflake/data/` (git-ignored) with lower-case names like
+     `fuelcheck_pricehistory_aug2026.xlsx`, then convert them (finds the header row even when there are
+     title rows above it, and writes dates as `yyyy-mm-dd hh:mm:ss`):
+     ```bash
+     pip install openpyxl
+     python warehouse/snowflake/xlsx_to_csv.py warehouse/snowflake/data warehouse/snowflake/data/*.xlsx
+     ```
+     Upload the resulting CSVs. Expected columns, in this order:
      `ServiceStationName, Address, Suburb, Postcode, Brand, FuelCode, PriceUpdatedDate, Price`.
+     (If you upload with SnowSQL `PUT`, files arrive gzipped as `.csv.gz`; widen the `COPY` patterns to
+     `'.*price_?history.*[.]csv([.]gz)?'`.)
 4. Run Parts B and C of `02_load_raw.sql`, then `dbt build --target snowflake` (above), then `05` and `06`.
 5. Build the dashboard: see [`../powerbi/README.md`](../powerbi/README.md).
 

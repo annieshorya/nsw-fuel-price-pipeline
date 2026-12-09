@@ -19,3 +19,6 @@ logs/
 # AWS SAM build output and the client copied in at build time
 .aws-sam/
 cloud/aws/lambda_ingest/fuelcheck_client.py
+
+# raw downloads (FuelCheck monthly price history: large, re-downloadable)
+warehouse/snowflake/data/

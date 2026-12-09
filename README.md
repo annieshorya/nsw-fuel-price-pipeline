@@ -34,8 +34,8 @@ flowchart LR
 | PostgreSQL warehouse + idempotent loader | `warehouse/postgres/`, `docker-compose.yml` | Done, tested |
 | dbt models (staging → star schema) + data tests | `dbt/fuel_dbt/` | Done on Postgres: 16 data tests pass on the sample snapshot |
 | Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Done, running on a Snowflake trial (10,432 rows loaded) |
-| dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass (seed, 10 models, 28 tests); history tables await monthly files |
-| Power BI dashboard | `powerbi/` | Page 1 (current prices) built on Snowflake via a read-only role + token; trends page needs price history |
+| dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass with 4 months of price history (537k price changes) |
+| Power BI dashboard | `powerbi/` | Page 1 (current prices) built on Snowflake via a read-only role + token; trends page next |
 | Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker runs extract → load → `dbt build` hourly (sample file without API keys) |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 
@@ -101,6 +101,13 @@ bucket, with credentials from Secrets Manager.
 - About 13% of liquid-fuel prices hadn't been updated for 30+ days (mostly LPG and E85).
 - 2 stations report the same price on 3+ fuel types at the same second, flagged as likely placeholders.
 - Name + postcode is not unique (95 combinations map to more than one station), so stations are keyed on the API id.
+
+Price history (Aug–Nov 2026, Snowflake):
+
+- 536,973 price changes from 2,455 stations; all pass the cleaning rules. 1,990 history stations match an API
+  station on name + postcode, 75 are ambiguous and 397 have no match; the last two are kept as history-only stations.
+- Average daily U91 price: 204.3 c/L in August, 241.8 in October, back to 223.4 in November (diesel peaked at 281.5).
+- Price changes cluster on weekdays (Thu–Fri about 93k each) and drop off at the weekend (Sunday about 37k).
 
 ## Tests
 
