@@ -1,7 +1,10 @@
-# Local stack for the pipeline: PostgreSQL warehouse + Mosquitto MQTT broker.
-#   docker compose up -d
+# Local stack for the pipeline: PostgreSQL warehouse + Mosquitto MQTT broker,
+# plus Airflow (optional profile) to schedule extract -> load -> dbt build.
+#   docker compose up -d                         # Postgres + MQTT
+#   docker compose --profile airflow up -d       # ...and Airflow
 # Postgres:  localhost:5432  (db/user/password from .env, defaults below)
 # MQTT:      localhost:1883
+# Airflow:   http://localhost:8080  (local dev only: no login, everyone is admin)
 services:
   postgres:
     image: postgres:16
@@ -15,6 +18,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./warehouse/postgres/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./docker/postgres-init/02_airflow_db.sql:/docker-entrypoint-initdb.d/02_airflow_db.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fuel} -d ${POSTGRES_DB:-fuel}"]
       interval: 5s
@@ -27,6 +31,40 @@ services:
       - "1883:1883"
     volumes:
       - ./docker/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  # Single-container Airflow 3 (api-server + scheduler + dag-processor + triggerer)
+  # using LocalExecutor, with its metadata in the `airflow` database on the Postgres above.
+  airflow:
+    profiles: ["airflow"]
+    build: ./orchestration/airflow
+    image: fuel-airflow:3.4.0
+    container_name: fuel-airflow
+    command: standalone
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-fuel}:${POSTGRES_PASSWORD:-fuel}@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/fuel-pipeline/orchestration/airflow/dags
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # local dev only
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
+      FUEL_REPO: /opt/fuel-pipeline
+      DBT_BIN: /home/airflow/dbt-venv/bin/dbt
+      # the pipeline's own connection to the warehouse (container-to-container)
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-fuel}
+      POSTGRES_USER: ${POSTGRES_USER:-fuel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fuel}
+      # live API pulls: put these in .env; without them the DAG loads the repo sample file
+      FUELCHECK_API_KEY: ${FUELCHECK_API_KEY:-}
+      FUELCHECK_AUTH_HEADER: ${FUELCHECK_AUTH_HEADER:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/opt/fuel-pipeline
 
 volumes:
   pgdata:

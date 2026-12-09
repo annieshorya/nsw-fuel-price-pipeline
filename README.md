@@ -21,7 +21,7 @@ flowchart LR
   SF --> DBT
   DBT --> MARTS[("Snowflake<br/>STAGING → MARTS")]
   MARTS --> PBI["Power BI"]
-  AF["Airflow DAG (WIP)<br/>hourly"] -.-> CLIENT
+  AF["Airflow DAG<br/>hourly"] -.-> CLIENT
   AF -.-> DBT
 ```
 
@@ -36,7 +36,7 @@ flowchart LR
 | Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Done, running on a Snowflake trial (10,432 rows loaded) |
 | dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass (seed, 10 models, 28 tests); history tables await monthly files |
 | Power BI dashboard | `powerbi/` | Page 1 (current prices) built on Snowflake via a read-only role + token; trends page needs price history |
-| Airflow orchestration | `orchestration/airflow/` | DAG written, not yet deployed |
+| Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker runs extract → load → `dbt build` hourly (sample file without API keys) |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 
 ## Quick start (local warehouse, no API key needed)
@@ -89,8 +89,9 @@ price-history tables for trend analysis. The dbt project builds the Snowflake st
 (`dbt build --target snowflake`, key-pair auth). Adapter differences are handled by `adapter.dispatch`
 macros. See [`warehouse/README.md`](warehouse/README.md).
 
-**Orchestration and cloud (work in progress).** An hourly Airflow DAG (extract → load → `dbt build`) replaces
-the `while True: sleep(60)` loop. An AWS SAM template deploys a Lambda that lands raw JSON in a private S3
+**Orchestration and cloud.** An hourly Airflow DAG (extract → load → `dbt build`) replaces the
+`while True: sleep(60)` loop; `docker compose --profile airflow up -d` runs it locally at <http://localhost:8080>
+(see [`orchestration/airflow/README.md`](orchestration/airflow/README.md)). Work in progress: an AWS SAM template deploys a Lambda that lands raw JSON in a private S3
 bucket, with credentials from Secrets Manager.
 
 ## What the data shows (sample snapshot)
