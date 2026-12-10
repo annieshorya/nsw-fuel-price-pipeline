@@ -4,7 +4,8 @@ Built on the Snowflake `MARTS` star schema (see [`../warehouse/README.md`](../wa
 
 Report file: [`fuel_dashboard.pbix`](fuel_dashboard.pbix) (Import mode; data as of the last refresh).
 
-**Current prices** (API snapshot, May 2025): station map, cheapest stations, average price by brand.
+**Current prices** (live FuelCheck API, pushed to Snowflake daily by Airflow; the heading shows the snapshot time):
+station map, cheapest stations, average price by brand.
 
 ![Current prices page](screenshots/01_current_prices.png)
 

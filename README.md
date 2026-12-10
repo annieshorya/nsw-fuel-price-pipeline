@@ -31,7 +31,7 @@ flowchart LR
 
 Power BI on the Snowflake marts ([`powerbi/`](powerbi/README.md)):
 
-![Current prices: station map, cheapest stations, average price by brand](powerbi/screenshots/01_current_prices.png)
+![Current prices (live API snapshot, 10 Dec 2026): station map, cheapest stations, average price by brand](powerbi/screenshots/01_current_prices.png)
 
 ![Trends: daily average price Aug–Nov 2026, price changes by weekday and brand](powerbi/screenshots/02_trends.png)
 
