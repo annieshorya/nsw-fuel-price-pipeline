@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "streamlit-dashboard",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "Set-Location dashboard; & 'C:\\Users\\shory\\AppData\\Local\\Temp\\claude\\s\\756824166678\\scratchpad\\dashvenv\\Scripts\\streamlit.exe' run streamlit_app.py --server.port 8501"
+      ],
+      "port": 8501
+    }
+  ]
+}
