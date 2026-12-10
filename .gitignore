@@ -20,5 +20,8 @@ logs/
 .aws-sam/
 cloud/aws/lambda_ingest/fuelcheck_client.py
 
+# Streamlit secrets (Snowflake key)
+dashboard/.streamlit/secrets.toml
+
 # raw downloads (FuelCheck monthly price history: large, re-downloadable)
 warehouse/snowflake/data/
