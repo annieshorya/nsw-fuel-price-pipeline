@@ -8,11 +8,12 @@ refreshes the data, so nothing has to run locally. It needs the repository secre
 
 It also depends on the Snowflake trial: when the trial ends, the page can't load data.
 
-- **Current prices:** map coloured cheapest → dearest, the 25 cheapest stations, average price by brand.
-  Filters for fuel, brand, suburb/postcode, and hiding stale prices.
-- **Trends (Aug–Nov 2026):** average daily price, the cheapest day of the week, and when stations change prices.
-- **Data quality:** rows passed vs excluded by the dbt cleaning rules, and stale prices by fuel.
-
+- **Find fuel:** search a suburb and distance to get the five cheapest stations with directions. The map is coloured
+  blue (cheaper than average) to orange (dearer); click a station for all its prices. The headline cards show the
+  cheapest and average price and the saving on a tank.
+- **Trends (Aug–Nov 2026):** compare up to four fuels over time, plus price by weekday and when stations change prices.
+- **Brands:** each brand's average against all selected stations.
+- **Data quality:** rows passed by the dbt cleaning rules, and old prices by fuel.
 It connects as `STREAMLIT_READER`, a Snowflake service user with the read-only `BI_READER` role (MARTS only),
 using key-pair auth. Query results are cached for an hour, so visitors share them and the XSMALL warehouse
 wakes at most a few times an hour.

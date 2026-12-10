@@ -1,7 +1,9 @@
 # Streamlit Community Cloud installs this (not the repo-root requirements.txt)
-streamlit>=1.40
+streamlit>=1.60
 snowflake-connector-python>=3.12
 cryptography>=42
 pandas>=2.2
+numpy
+tzdata
 altair>=5
 pydeck>=0.9

@@ -11,12 +11,13 @@ Secrets:       dashboard/.streamlit/secrets.toml (see secrets.toml.example)
 """
 from __future__ import annotations
 
-import pandas as pd
 import altair as alt
+import numpy as np
+import pandas as pd
 import pydeck as pdk
 import streamlit as st
 
-st.set_page_config(page_title="NSW Fuel Prices", page_icon="⛽", layout="wide")
+st.set_page_config(page_title="NSW Fuel Finder", page_icon="⛽", layout="wide")
 
 REPO_URL = "https://github.com/annieshorya/nsw-fuel-price-pipeline"
 CACHE_TTL = 60 * 60
@@ -57,6 +58,14 @@ def _connection():
 
 
 def _query(sql: str) -> pd.DataFrame:
+    try:
+        return _run(sql)
+    except Exception:  # the cached connection may have dropped: reconnect and try once more
+        _connection.clear()
+        return _run(sql)
+
+
+def _run(sql: str) -> pd.DataFrame:
     cur = _connection().cursor()
     try:
         cur.execute(sql)
@@ -116,19 +125,336 @@ def data_quality() -> pd.DataFrame:
     return _query("select source, outcome, row_count from dq_summary order by source, row_count desc")
 
 
-# --------------------------------------------------------------------------- helpers
+# --------------------------------------------------------------------------- look and feel
+CHEAP, MID, DEAR, ACCENT = "#338ced", "#8a93a6", "#e76624", "#f5b83d"   # blue = cheaper, orange = dearer
+INK, INK_SOFT = "#e8edf7", "#9fb0cc"
+
+# One colour per fuel, wherever it appears. B20 is left out of trends (one station).
+FUELS = {  # code: (short label, colour)
+    "U91": ("Unleaded 91", "#338ced"),
+    "E10": ("E10", "#e76624"),
+    "P95": ("Premium 95", "#00a888"),
+    "P98": ("Premium 98", "#d28e05"),
+    "DL": ("Diesel", "#e24d8b"),
+    "PDL": ("Premium Diesel", "#0aac23"),
+    "LPG": ("LPG", "#9887ef"),
+    "E85": ("E85", "#eb6263"),
+    "B20": ("Biodiesel 20", MID),
+}
+MAX_TREND_FUELS = 4
+DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+CSS = """
+<style>
+[data-testid="stMainBlockContainer"] {max-width: 1320px; padding-top: 4rem; padding-bottom: 3rem;}
+.hero {border-radius: 20px; padding: 1.6rem 1.8rem; margin-bottom: .4rem; border: 1px solid #2a3b5e;
+  background: radial-gradient(circle at 88% 15%, rgba(245,184,61,.30), transparent 42%),
+              radial-gradient(circle at 10% 110%, rgba(51,140,237,.38), transparent 50%), #111a2e;}
+.hero .h {font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.15; color: #fff;}
+.hero .s {color: #c3d0e6; margin-top: .35rem; font-size: 1.02rem;}
+.pill {display: inline-flex; align-items: center; gap: .5rem; margin-top: .9rem; padding: .25rem .8rem;
+  border-radius: 999px; background: rgba(255,255,255,.08); color: #e8edf7; font-size: .86rem;}
+.dot {width: 8px; height: 8px; border-radius: 50%; background: #f5b83d; animation: pulse 2s infinite;}
+@keyframes pulse {0% {box-shadow: 0 0 0 0 rgba(245,184,61,.6);} 70%,100% {box-shadow: 0 0 0 9px rgba(245,184,61,0);}}
+.kpis {display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .9rem; margin: .4rem 0 .8rem;}
+.card {background: #131d33; border: 1px solid #26345a; border-radius: 16px; padding: 1rem 1.15rem;
+  transition: transform .18s ease, border-color .18s ease; animation: rise .45s ease both;}
+.card:hover {transform: translateY(-3px); border-color: #f5b83d;}
+.card .l {color: #9fb0cc; font-size: .86rem;}
+.card .v {color: #fff; font-size: 1.9rem; font-weight: 700; line-height: 1.25;}
+.card .v small {font-size: .95rem; font-weight: 500; color: #9fb0cc;}
+.card .d {color: #c3d0e6; font-size: .88rem;}
+@keyframes rise {from {opacity: 0; transform: translateY(8px);} to {opacity: 1; transform: none;}}
+.stn {display: flex; align-items: center; gap: .85rem; background: #131d33; border: 1px solid #26345a;
+  border-radius: 14px; padding: .65rem .9rem; margin-bottom: .5rem; transition: border-color .18s ease;}
+.stn:hover {border-color: #f5b83d;}
+.stn .r {flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
+  background: #22304f; color: #c3d0e6; font-weight: 600; font-size: .9rem;}
+.stn.first .r {background: #f5b83d; color: #14203a;}
+.stn .m {flex: 1; min-width: 0;}
+.stn .n {color: #fff; font-weight: 600; line-height: 1.25;}
+.stn .d, .stn .d a {color: #9fb0cc; font-size: .83rem;}
+.stn .p {flex: none; color: #fff; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums;}
+.sel {background: #1a2540; border: 1px solid #f5b83d; border-radius: 16px; padding: .9rem 1.1rem; margin-bottom: .9rem;}
+.sel .n {color: #fff; font-weight: 700; font-size: 1.05rem;}
+.sel .d, .sel .d a {color: #9fb0cc; font-size: .85rem;}
+.chips {display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem;}
+.chip {background: #26345a; color: #e8edf7; border-radius: 999px; padding: .15rem .7rem; font-size: .84rem;}
+.legend {display: flex; align-items: center; gap: .6rem; color: #9fb0cc; font-size: .84rem; flex-wrap: wrap;}
+.legend i {display: inline-block; width: 120px; height: 8px; border-radius: 4px;
+  background: linear-gradient(90deg, #338ced, #8a93a6, #e76624);}
+.legend b {display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #f5b83d; margin-left: .6rem;}
+@media (max-width: 640px) {.kpis {grid-template-columns: 1fr 1fr; gap: .6rem;} .card {padding: .8rem .9rem;} .card .v {font-size: 1.45rem;} .hero {padding: 1.2rem;}}
+@media (prefers-reduced-motion: reduce) {.card, .dot {animation: none;} .card, .stn {transition: none;}}
+</style>
+"""
+
+
+def html(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)
+
+
+def esc(value) -> str:
+    """Text from the data, safe inside both HTML and Markdown."""
+    text = "" if pd.isna(value) else str(value)
+    return "".join(f"&#{ord(ch)};" if ch in "&<>\"'*_`~$[]|\\" else ch for ch in text)
+
+
+def card(label: str, value: str, detail: str) -> str:
+    return f'<div class="card"><div class="l">{label}</div><div class="v">{value}</div><div class="d">{detail}</div></div>'
+
+
+def directions(row) -> str:
+    url = f"https://www.google.com/maps/dir/?api=1&destination={row.latitude},{row.longitude}"
+    return f'<a href="{url}" target="_blank" rel="noopener">Directions</a>'
+
+
+def short(code: str) -> str:
+    return FUELS.get(code, (code, MID))[0]
+
+
+# --------------------------------------------------------------------------- calculations
 def price_colour(series: pd.Series) -> list[list[int]]:
-    """Green (cheapest) to red (dearest) within the current selection."""
-    lo, hi = series.quantile(0.05), series.quantile(0.95)
-    span = (hi - lo) or 1.0
+    """Blue (cheaper) through grey (the average) to orange (dearer), within the current selection."""
+    rgb = [[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in (CHEAP, MID, DEAR)]
+    mid = series.mean()
+    lo = max(mid - series.quantile(0.05), 0.1)
+    hi = max(series.quantile(0.95) - mid, 0.1)
     out = []
     for p in series:
-        t = min(max((p - lo) / span, 0.0), 1.0)
-        out.append([int(40 + 200 * t), int(170 - 120 * t), 70, 200])
+        t = max(min((p - mid) / (hi if p > mid else lo), 1.0), -1.0)
+        pole = rgb[2] if t > 0 else rgb[0]
+        out.append([int(m + (c - m) * abs(t)) for m, c in zip(rgb[1], pole)] + [215])
     return out
 
 
+def distance_km(lat, lon, lat0: float, lon0: float):
+    """Great-circle distance from every (lat, lon) to one point."""
+    la, lo, la0, lo0 = (np.radians(x) for x in (lat, lon, lat0, lon0))
+    a = np.sin((la - la0) / 2) ** 2 + np.cos(la) * np.cos(la0) * np.sin((lo - lo0) / 2) ** 2
+    return 6371 * 2 * np.arcsin(np.sqrt(a))
+
+
+def time_ago(ts) -> str:
+    minutes = int((pd.Timestamp.now(tz="UTC") - ts).total_seconds() // 60)
+    if minutes < 60:
+        return f"{max(minutes, 1)} min ago"
+    if minutes < 48 * 60:
+        n = minutes // 60
+        return f"{n} hour{'s' if n != 1 else ''} ago"
+    return f"{minutes // 1440} days ago"
+
+
+# --------------------------------------------------------------------------- sections
+@st.fragment
+def find_fuel(sel: pd.DataFrame, fuel: str, centre, radius: int) -> None:
+    ranked = sel.sort_values(["price_cents"] + (["km"] if centre is not None else []))
+    left, right = st.columns([3, 2], gap="large")
+
+    with left:
+        cols = ["station_id", "station_name", "brand", "suburb", "latitude", "longitude", "price_cents"]
+        m = sel.dropna(subset=["latitude", "longitude"])[cols].copy()
+        m["colour"] = price_colour(m.price_cents)
+        m["price_txt"] = m.price_cents.map("{:.1f}".format)
+        top = m[m.station_id.isin(ranked.station_id.head(5))]
+        if centre is None:
+            view = pdk.ViewState(latitude=-33.3, longitude=149.9, zoom=5.4)
+        else:
+            view = pdk.ViewState(latitude=centre[0], longitude=centre[1],
+                                 zoom={5: 11.3, 10: 10.4, 25: 9.1, 50: 8.1}[radius])
+        common = dict(get_position="[longitude, latitude]", pickable=True, auto_highlight=True)
+        layers = [
+            pdk.Layer("ScatterplotLayer", id="stations", data=m, get_fill_color="colour", get_radius=500,
+                      radius_min_pixels=4, radius_max_pixels=9, **common),
+            pdk.Layer("ScatterplotLayer", id="top", data=top, get_fill_color="colour", stroked=True,
+                      get_line_color=[245, 184, 61], line_width_min_pixels=3, get_radius=1200,
+                      radius_min_pixels=8, radius_max_pixels=12, **common),
+        ]
+        picked = st.pydeck_chart(
+            pdk.Deck(layers=layers, initial_view_state=view, map_style=None,
+                     tooltip={"html": "<b>{station_name}</b><br/>{brand} · {suburb}<br/><b>{price_txt}</b> c/L",
+                              "style": {"backgroundColor": "#131d33", "color": INK, "borderRadius": "10px"}}),
+            height=540, on_select="rerun", selection_mode="single-object",
+            key=f"map_{fuel}_{centre}_{radius}", alt="Map of stations coloured by price",
+        )
+        html('<div class="legend"><span>Cheaper</span><i></i><span>Dearer than average</span>'
+             '<span><b></b> 5 cheapest</span><span>Tap a station for all its prices.</span></div>')
+
+    with right:
+        objects = [o for layer in picked.selection.objects.values() for o in layer]
+        if objects:
+            here = prices[prices.station_id == objects[0]["station_id"]].sort_values("sort_order")
+            if not here.empty:
+                r = here.iloc[0]
+                chips = "".join(f'<span class="chip">{short(x.fuel_code)} <b>{x.price_cents:.1f}</b></span>'
+                                for x in here.itertuples())
+                html(f'<div class="sel"><div class="n">{esc(r.station_name)}</div>'
+                     f'<div class="d">{esc(r.address)} · {directions(r)}</div><div class="chips">{chips}</div></div>')
+
+        st.subheader("Cheapest right now")
+        rows = ""
+        for i, r in enumerate(ranked.head(5).itertuples(), start=1):
+            away = f" · {r.km:.1f} km" if centre is not None else ""
+            rows += (f'<div class="stn{" first" if i == 1 else ""}"><div class="r">{i}</div><div class="m">'
+                     f'<div class="n">{esc(r.station_name)}</div>'
+                     f'<div class="d">{esc(r.suburb)}{away} · {directions(r)}</div></div>'
+                     f'<div class="p">{r.price_cents:.1f}</div></div>')
+        html(rows)
+
+        with st.expander(f"All {len(ranked):,} stations"):
+            show = ["station_name", "suburb", "brand", "price_cents"] + (["km"] if centre is not None else [])
+            st.dataframe(
+                ranked[show + ["last_updated_at"]], hide_index=True, height=360,
+                column_config={
+                    "station_name": "Station", "suburb": "Suburb", "brand": "Brand",
+                    "price_cents": st.column_config.NumberColumn("c/L", format="%.1f"),
+                    "km": st.column_config.NumberColumn("km", format="%.1f"),
+                    "last_updated_at": st.column_config.DatetimeColumn("Updated (UTC)", format="D MMM, h:mm a"),
+                })
+
+
+def line_chart(t: pd.DataFrame, codes: list[str]) -> alt.LayerChart:
+    """Daily average per fuel with a crosshair that reads out every line."""
+    t = t.assign(fuel=t.fuel_code.map(short))
+    names = [short(c) for c in codes]
+    colour = alt.Color("fuel:N", sort=names, title=None,
+                       scale=alt.Scale(domain=names, range=[FUELS[c][1] for c in codes]),
+                       legend=alt.Legend(orient="top") if len(codes) > 1 else None)
+    x = alt.X("price_date:T", title=None, axis=alt.Axis(format="%d %b", grid=False))
+    hover = alt.selection_point(fields=["price_date"], nearest=True, on="pointerover", empty=False, clear="pointerout")
+    base = alt.Chart(t)
+    lines = base.mark_line(strokeWidth=2.5).encode(
+        x=x, y=alt.Y("avg_price:Q", title="cents per litre", scale=alt.Scale(zero=False)), color=colour)
+    dots = base.mark_circle(size=75).encode(
+        x=x, y="avg_price:Q", color=colour, opacity=alt.condition(hover, alt.value(1), alt.value(0)))
+    rule = (base.transform_pivot("fuel", value="avg_price", groupby=["price_date"])
+            .mark_rule(color=INK_SOFT).encode(
+                x=x, opacity=alt.condition(hover, alt.value(.6), alt.value(0)),
+                tooltip=[alt.Tooltip("price_date:T", title="Date", format="%a %d %b %Y")]
+                        + [alt.Tooltip(f"{n}:Q", format=".1f") for n in names])
+            .add_params(hover))
+    return (lines + dots + rule).properties(height=380)
+
+
+@st.fragment
+def trends(fuel: str) -> None:
+    trend = daily_trend()
+    if trend.empty:
+        st.info("No price history loaded yet.")
+        return
+    trend = trend.assign(price_date=pd.to_datetime(trend.price_date))
+    choices = [c for c in FUELS if c != "B20" and c in set(trend.fuel_code)]
+    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+    with c1:
+        picked = st.pills("Compare fuels", choices, selection_mode="multi", format_func=short,
+                          default=[fuel] if fuel in choices else ["U91"], key=f"trend_{fuel}")
+    with c2:
+        span = st.segmented_control("Period", ["1 month", "2 months", "All"], default="All", key="span") or "All"
+    if not picked:
+        st.info("Pick at least one fuel to compare.")
+        return
+    codes = [c for c in choices if c in picked]
+    if len(codes) > MAX_TREND_FUELS:
+        st.caption(f"Showing the first {MAX_TREND_FUELS} fuels, to keep the lines readable.")
+        codes = codes[:MAX_TREND_FUELS]
+
+    last = trend.price_date.max()
+    t = trend[trend.fuel_code.isin(codes)]
+    if span != "All":
+        t = t[t.price_date > last - pd.DateOffset(months=int(span[0]))]
+
+    tiles = st.columns(MAX_TREND_FUELS)
+    for col, code in zip(tiles, codes):
+        s = t[t.fuel_code == code].sort_values("price_date").avg_price
+        col.metric(f"{short(code)}, {last:%d %b}", f"{s.iloc[-1]:.1f} c/L", f"{s.iloc[-1] - s.iloc[0]:+.1f} c/L over the period",
+                   delta_color="inverse", border=True)
+
+    st.subheader("Average daily price")
+    st.altair_chart(line_chart(t, codes), width="stretch", alt="Average daily fuel price over time")
+    st.caption(f"History covers {trend.price_date.min():%d %b} to {last:%d %b %Y}. Each station's last known price is "
+               "carried forward to every day, so stations that change price often don't dominate the average.")
+
+    w = week_for(fuel)
+    if w.empty:
+        return
+    left, right = st.columns(2, gap="large")
+    x = alt.X("day:N", sort=DAY_NAMES, title=None, axis=alt.Axis(labelAngle=0))
+    with left:
+        st.subheader(f"{short(fuel)} price by weekday")
+        st.altair_chart(
+            alt.Chart(w).mark_bar(cornerRadius=4, size=26).encode(
+                x=x, y=alt.Y("vs_week:Q", title="c/L vs weekly average"),
+                color=alt.condition("datum.vs_week < 0", alt.value(CHEAP), alt.value(DEAR)),
+                tooltip=[alt.Tooltip("day:N", title="Day"), alt.Tooltip("vs_week:Q", format="+.2f", title="c/L vs average")],
+            ).properties(height=270), width="stretch")
+        st.caption("Blue = cheaper than the weekly average, orange = dearer. The differences are small.")
+    with right:
+        st.subheader("When stations change prices")
+        st.altair_chart(
+            alt.Chart(w).mark_bar(cornerRadiusEnd=4, size=26, color=CHEAP).encode(
+                x=x, y=alt.Y("changes:Q", title="price changes"),
+                tooltip=[alt.Tooltip("day:N", title="Day"), alt.Tooltip("changes:Q", format=",", title="Changes"),
+                         alt.Tooltip("rises:Q", format=",", title="Rises"), alt.Tooltip("drops:Q", format=",", title="Drops")],
+            ).properties(height=270), width="stretch")
+
+
+def week_for(fuel: str) -> pd.DataFrame:
+    w = weekday_pattern()
+    w = w[w.fuel_code == fuel].sort_values("dow").copy()
+    w["day"] = w.dow.map(lambda d: DAY_NAMES[int(d) - 1])
+    w["vs_week"] = w.avg_price - w.avg_price.mean()
+    return w
+
+
+def brands_tab(sel: pd.DataFrame, fuel: str) -> None:
+    b = sel.groupby("brand").agg(avg=("price_cents", "mean"), cheapest=("price_cents", "min"),
+                                 stations=("station_id", "nunique")).reset_index()
+    min_st = 10 if b.stations.max() >= 10 else 1
+    b = b[b.stations >= min_st].sort_values("avg")
+    b["vs_avg"] = b.avg - sel.price_cents.mean()
+    st.subheader(f"{short(fuel)}: brand average vs all stations")
+    st.altair_chart(
+        alt.Chart(b).mark_bar(cornerRadius=4, size=15).encode(
+            x=alt.X("vs_avg:Q", title="c/L below or above the average of the selected stations"),
+            y=alt.Y("brand:N", sort=list(b.brand), title=None, axis=alt.Axis(labelLimit=220)),
+            color=alt.condition("datum.vs_avg < 0", alt.value(CHEAP), alt.value(DEAR)),
+            tooltip=[alt.Tooltip("brand:N", title="Brand"), alt.Tooltip("vs_avg:Q", format="+.1f", title="vs average"),
+                     alt.Tooltip("avg:Q", format=".1f", title="Average c/L"), alt.Tooltip("stations:Q", title="Stations")],
+        ).properties(height=max(180, 27 * len(b) + 50)), width="stretch")
+    if min_st > 1:
+        st.caption(f"Brands with at least {min_st} stations in the selection. Location matters too: "
+                   "a brand with mostly regional stations can look dearer.")
+    with st.expander("See the numbers"):
+        st.dataframe(b[["brand", "avg", "cheapest", "stations"]], hide_index=True, column_config={
+            "brand": "Brand", "avg": st.column_config.NumberColumn("Average c/L", format="%.1f"),
+            "cheapest": st.column_config.NumberColumn("Cheapest c/L", format="%.1f"), "stations": "Stations"})
+
+
+def quality_tab() -> None:
+    dq = data_quality()
+    cols = st.columns(3)
+    cols[0].metric("Rows checked", f"{dq.row_count.sum():,.0f}", border=True)
+    cols[1].metric("Passed the cleaning rules", f"{100 * dq[dq.outcome == 'Passed'].row_count.sum() / dq.row_count.sum():.1f}%",
+                   border=True)
+    cols[2].metric("Prices over 30 days old", f"{100 * prices.is_stale.mean():.1f}%", border=True)
+    stale = prices.groupby("fuel_name").agg(total=("price_cents", "size"), stale=("is_stale", "sum")).reset_index()
+    stale["pct"] = 100 * stale.stale.astype(float) / stale.total
+    st.subheader("Prices not updated in over 30 days, by fuel")
+    st.altair_chart(
+        alt.Chart(stale).mark_bar(cornerRadiusEnd=4, size=15, color=CHEAP).encode(
+            x=alt.X("pct:Q", title="% of current prices"),
+            y=alt.Y("fuel_name:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220)),
+            tooltip=[alt.Tooltip("fuel_name:N", title="Fuel"), alt.Tooltip("pct:Q", format=".1f", title="% old"),
+                     alt.Tooltip("stale:Q", title="Old prices"), alt.Tooltip("total:Q", title="All prices")],
+        ).properties(height=290), width="stretch")
+    with st.expander("See the checks by source"):
+        st.dataframe(dq, hide_index=True, column_config={
+            "source": "Source", "outcome": "Outcome",
+            "row_count": st.column_config.NumberColumn("Rows", format="localized")})
+
+
 # --------------------------------------------------------------------------- page
+st.html(CSS)
 try:
     prices = current_prices()
 except Exception as exc:  # secrets missing / Snowflake unreachable: say so plainly
@@ -136,164 +462,74 @@ except Exception as exc:  # secrets missing / Snowflake unreachable: say so plai
     st.caption(f"{type(exc).__name__}: {str(exc)[:300]}")
     st.stop()
 
-snapshot = pd.to_datetime(prices["snapshot_as_at"].max())
-fuels = (prices[["fuel_code", "fuel_name", "sort_order"]].drop_duplicates()
-         .sort_values("sort_order"))
-fuel_label = dict(zip(fuels.fuel_code, fuels.fuel_name))
+snapshot = pd.to_datetime(prices["snapshot_as_at"].max()).tz_localize("UTC")   # FuelCheck times are UTC
+local = snapshot.tz_convert("Australia/Sydney")
+html('<div class="hero"><div class="h">⛽ NSW Fuel Finder</div>'
+     '<div class="s">Find the cheapest fuel near you, across every FuelCheck station in NSW and the ACT.</div>'
+     f'<div class="pill"><span class="dot"></span>Prices from {local:%d %b %Y}, {local:%H:%M} Sydney time '
+     f'({time_ago(snapshot)})</div></div>')
 
-st.title("⛽ NSW fuel prices")
-st.caption(
-    f"FuelCheck data as at **{snapshot:%d %b %Y, %H:%M} UTC**, loaded by a FuelCheck → Snowflake → dbt "
-    f"pipeline. [Source code]({REPO_URL})"
-)
+# ---- filters
+codes = [c for c in FUELS if c in set(prices.fuel_code)]
+fuel = st.pills("Fuel", codes, default="U91", format_func=short, key="fuel") or "U91"
 
-with st.sidebar:
-    st.header("Filters")
-    codes = list(fuels.fuel_code)
-    fuel = st.selectbox("Fuel", codes, index=codes.index("U91") if "U91" in codes else 0,
-                        format_func=lambda c: f"{fuel_label[c]} ({c})")
-    sel = prices[prices.fuel_code == fuel]
-    brands = st.multiselect("Brands", sorted(sel.brand.dropna().unique()), placeholder="All brands")
-    suburb = st.text_input("Suburb or postcode contains", placeholder="e.g. Parramatta or 2150")
-    hide_stale = st.checkbox("Hide prices not updated in 30+ days", value=True)
-    st.divider()
-    st.caption("Prices in cents per litre. Stale and placeholder-looking prices are flagged by dbt tests "
-               "in the pipeline; EV charging is excluded.")
+places = prices.dropna(subset=["suburb", "postcode", "latitude", "longitude"])
+centres = places.groupby(places.suburb + " " + places.postcode.astype(str))[["latitude", "longitude"]].median()
+f1, f2, f3 = st.columns([3, 2, 1.2], vertical_alignment="bottom")
+with f1:
+    place = st.selectbox("Near", list(centres.index), index=None, placeholder="All of NSW: type a suburb or postcode")
+with f2:
+    radius = st.segmented_control("Within", [5, 10, 25, 50], default=10, format_func=lambda r: f"{r} km",
+                                  disabled=place is None, key="radius") or 10
+with f3:
+    with st.popover("More options", icon=":material/tune:", width="stretch"):
+        brands = st.multiselect("Brands", sorted(prices[prices.fuel_code == fuel].brand.dropna().unique()),
+                                placeholder="All brands")
+        tank = st.slider("Litres per fill-up", 20, 120, 50, 5)
+        hide_stale = st.toggle("Hide prices over 30 days old", value=True)
 
+sel = prices[(prices.fuel_code == fuel) & ~prices.is_suspect_placeholder.astype(bool)]
 if brands:
     sel = sel[sel.brand.isin(brands)]
-if suburb:
-    s = suburb.strip().lower()
-    sel = sel[sel.suburb.fillna("").str.lower().str.contains(s, regex=False)
-              | sel.postcode.fillna("").astype(str).str.contains(s, regex=False)]
 if hide_stale:
-    sel = sel[~sel.is_stale]
-sel = sel[~sel.is_suspect_placeholder]
+    sel = sel[~sel.is_stale.astype(bool)]
+centre = None
+if place:
+    centre = (float(centres.loc[place, "latitude"]), float(centres.loc[place, "longitude"]))
+    km = distance_km(sel.latitude.astype(float), sel.longitude.astype(float), *centre)
+    sel = sel.assign(km=km)[km <= radius]
 
-tab_now, tab_trends, tab_dq = st.tabs(["Current prices", "Trends (Aug–Nov 2026)", "Data quality"])
+if sel.empty:
+    st.info(f"No {short(fuel)} prices match. Try a wider distance, another fuel, or fewer brands.")
+else:
+    # ---- headline numbers
+    best, average = sel.loc[sel.price_cents.idxmin()], sel.price_cents.mean()
+    saving = (average - best.price_cents) * tank / 100
+    cards = [
+        card("Cheapest", f"{best.price_cents:.1f} <small>c/L</small>", f"{esc(best.station_name)}, {esc(best.suburb)}"),
+        card("Average", f"{average:.1f} <small>c/L</small>",
+             f"{len(sel):,} station{'s' if len(sel) != 1 else ''}" + (f" within {radius} km" if place else " in NSW and ACT")),
+        card(f"Saving on {tank} L", f"&#36;{saving:.2f}", "cheapest vs average station"),
+    ]
+    week = week_for(fuel)
+    if not week.empty:
+        low = week.loc[week.vs_week.idxmin()]
+        cards.append(card("Usually cheapest on", DAY_FULL[int(low.dow) - 1],
+                          f"by {abs(low.vs_week):.1f} c/L, NSW-wide, Aug–Nov 2026"))
+    html(f'<div class="kpis">{"".join(cards)}</div>')
 
-# ---- current prices
-with tab_now:
-    if sel.empty:
-        st.info("No stations match these filters.")
-    else:
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Stations", f"{sel.station_id.nunique():,}")
-        k2.metric("Average c/L", f"{sel.price_cents.mean():.1f}")
-        k3.metric("Cheapest c/L", f"{sel.price_cents.min():.1f}")
-        k4.metric("Dearest c/L", f"{sel.price_cents.max():.1f}")
+    tab_find, tab_trends, tab_brands, tab_dq = st.tabs([
+        ":material/map: Find fuel", ":material/trending_up: Trends", ":material/storefront: Brands",
+        ":material/verified: Data quality"])
+    with tab_find:
+        find_fuel(sel, fuel, centre, radius)
+    with tab_trends:
+        trends(fuel)
+    with tab_brands:
+        brands_tab(sel, fuel)
+    with tab_dq:
+        quality_tab()
 
-        left, right = st.columns([3, 2], gap="large")
-        with left:
-            m = sel.dropna(subset=["latitude", "longitude"]).copy()
-            m["colour"] = price_colour(m.price_cents)
-            m["price_txt"] = m.price_cents.map(lambda p: f"{p:.1f}")
-            view = pdk.ViewState(latitude=m.latitude.mean(), longitude=m.longitude.mean(),
-                                 zoom=5.2 if len(m) > 200 else 9, pitch=0)
-            layer = pdk.Layer("ScatterplotLayer", data=m, get_position="[longitude, latitude]",
-                              get_fill_color="colour", get_radius=1800, radius_min_pixels=3,
-                              radius_max_pixels=12, pickable=True)
-            st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view, map_style=None,
-                                     tooltip={"html": "<b>{station_name}</b><br/>{brand} · {suburb}"
-                                                      "<br/>{price_txt} c/L"}),
-                            height=520)
-            st.caption("Green = cheaper, red = dearer (within the current selection). Hover for details.")
-        with right:
-            st.subheader("Cheapest stations")
-            cheapest = (sel.sort_values("price_cents")
-                        [["station_name", "suburb", "brand", "price_cents", "last_updated_at"]]
-                        .head(25)
-                        .rename(columns={"station_name": "Station", "suburb": "Suburb", "brand": "Brand",
-                                         "price_cents": "c/L", "last_updated_at": "Updated"}))
-            st.dataframe(cheapest, hide_index=True, height=480,
-                         column_config={"c/L": st.column_config.NumberColumn(format="%.1f"),
-                                        "Updated": st.column_config.DatetimeColumn(format="D MMM, h:mm a")})
-
-        st.subheader("Average price by brand")
-        by_brand = (sel.groupby("brand").agg(avg=("price_cents", "mean"), stations=("station_id", "nunique"))
-                    .reset_index())
-        min_st = 10 if by_brand.stations.max() >= 10 else 1
-        by_brand = by_brand[by_brand.stations >= min_st].sort_values("avg")
-        st.altair_chart(
-            alt.Chart(by_brand).mark_bar().encode(
-                x=alt.X("avg:Q", title="Average c/L", scale=alt.Scale(zero=False)),
-                y=alt.Y("brand:N", sort=None, title=None),
-                color=alt.Color("avg:Q", scale=alt.Scale(scheme="redyellowgreen", reverse=True), legend=None),
-                tooltip=[alt.Tooltip("brand:N"), alt.Tooltip("avg:Q", format=".1f", title="avg c/L"),
-                         alt.Tooltip("stations:Q")],
-            ).properties(height=max(200, 22 * len(by_brand))),
-            width="stretch",
-        )
-        st.caption(f"Brands with at least {min_st} station(s) in the selection.")
-
-# ---- trends
-with tab_trends:
-    trend = daily_trend()
-    if trend.empty:
-        st.info("No price history loaded yet.")
-    else:
-        t = trend[trend.fuel_code == fuel]
-        st.subheader(f"Average daily {fuel_label[fuel]} price")
-        st.altair_chart(
-            alt.Chart(t).mark_line().encode(
-                x=alt.X("price_date:T", title=None),
-                y=alt.Y("avg_price:Q", title="c/L", scale=alt.Scale(zero=False)),
-                tooltip=[alt.Tooltip("price_date:T", title="Date"),
-                         alt.Tooltip("avg_price:Q", format=".1f", title="avg c/L"),
-                         alt.Tooltip("stations:Q")],
-            ).properties(height=320),
-            width="stretch",
-        )
-        st.caption("Each station's last known price carried forward to every day (fct_daily_price), "
-                   "so stations that change price often don't dominate the average.")
-
-        w = weekday_pattern()
-        w = w[w.fuel_code == fuel].sort_values("dow").copy()
-        if not w.empty:
-            w["day"] = w.dow.map(lambda d: DAY_NAMES[int(d) - 1])
-            w["vs_week"] = w.avg_price - w.avg_price.mean()
-            c1, c2 = st.columns(2, gap="large")
-            with c1:
-                cheapest_day = w.loc[w.vs_week.idxmin(), "day"]
-                st.subheader(f"Cheapest day to fill up: {cheapest_day}")
-                st.altair_chart(
-                    alt.Chart(w).mark_bar().encode(
-                        x=alt.X("day:N", sort=DAY_NAMES, title=None),
-                        y=alt.Y("vs_week:Q", title="c/L vs weekly average"),
-                        color=alt.condition("datum.vs_week < 0", alt.value("#2e9d5b"), alt.value("#d1495b")),
-                        tooltip=[alt.Tooltip("day:N"), alt.Tooltip("vs_week:Q", format="+.2f", title="c/L")],
-                    ).properties(height=280),
-                    width="stretch",
-                )
-            with c2:
-                st.subheader("When stations change prices")
-                st.altair_chart(
-                    alt.Chart(w).mark_bar().encode(
-                        x=alt.X("day:N", sort=DAY_NAMES, title=None),
-                        y=alt.Y("changes:Q", title="price changes"),
-                        tooltip=[alt.Tooltip("day:N"), alt.Tooltip("changes:Q", format=","),
-                                 alt.Tooltip("rises:Q", format=","), alt.Tooltip("drops:Q", format=",")],
-                    ).properties(height=280),
-                    width="stretch",
-                )
-
-# ---- data quality
-with tab_dq:
-    st.subheader("Rows passed vs excluded by the cleaning rules")
-    st.dataframe(data_quality(), hide_index=True,
-                 column_config={"row_count": st.column_config.NumberColumn("rows", format="localized")})
-    all_now = prices.copy()
-    stale = (all_now.groupby(["fuel_code", "fuel_name"])
-             .agg(prices=("price_cents", "size"), stale=("is_stale", "sum")).reset_index())
-    stale["stale_pct"] = 100 * stale.stale / stale.prices
-    st.subheader("Prices not updated in 30+ days, by fuel")
-    st.altair_chart(
-        alt.Chart(stale).mark_bar().encode(
-            x=alt.X("stale_pct:Q", title="% of current prices"),
-            y=alt.Y("fuel_name:N", sort="-x", title=None),
-            tooltip=[alt.Tooltip("fuel_name:N", title="fuel"), alt.Tooltip("stale_pct:Q", format=".1f"),
-                     alt.Tooltip("stale:Q", title="stale prices"), alt.Tooltip("prices:Q")],
-        ).properties(height=260),
-        width="stretch",
-    )
-    st.caption("Stale prices are flagged in dbt (is_stale) and hidden by default in the other tabs.")
+st.divider()
+st.caption(f"Data: NSW Government FuelCheck, refreshed daily through GitHub Actions, Snowflake and dbt. EV charging is "
+           f"excluded. Built by Annie Shorya. [Source code]({REPO_URL})")

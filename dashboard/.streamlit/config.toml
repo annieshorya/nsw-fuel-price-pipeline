@@ -1,5 +1,14 @@
 [theme]
-primaryColor = "#2e9d5b"
+base = "dark"
+primaryColor = "#f5b83d"
+backgroundColor = "#0b1220"
+secondaryBackgroundColor = "#131d33"
+textColor = "#e8edf7"
+borderColor = "#26345a"
+linkColor = "#7fb8f5"
+baseRadius = "large"
+showWidgetBorder = true
+font = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap, sans-serif"
 
 [server]
 headless = true
