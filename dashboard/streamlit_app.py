@@ -1,9 +1,9 @@
 """
 NSW fuel prices: hosted Streamlit dashboard on the Snowflake marts.
 
-Reads FUEL_DB.MARTS as the read-only BI_READER role (key-pair auth). Airflow pushes
-a live FuelCheck snapshot to Snowflake daily and dbt rebuilds the marts, so this
-page shows current prices without any process running on a laptop. Query results
+Reads FUEL_DB.MARTS as the read-only BI_READER role (key-pair auth). The page itself
+needs nothing running locally; its data is as fresh as the last run of the Airflow DAG
+(local Docker) that pushes a FuelCheck snapshot and rebuilds the marts. Query results
 are cached for an hour, so visitors share them and the warehouse wakes rarely.
 
 Run locally:   cd dashboard && streamlit run streamlit_app.py
@@ -143,7 +143,7 @@ fuel_label = dict(zip(fuels.fuel_code, fuels.fuel_name))
 
 st.title("⛽ NSW fuel prices")
 st.caption(
-    f"Live FuelCheck data as at **{snapshot:%d %b %Y, %H:%M} UTC**, refreshed daily by an Airflow → Snowflake → dbt "
+    f"FuelCheck data as at **{snapshot:%d %b %Y, %H:%M} UTC**, loaded by an Airflow → Snowflake → dbt "
     f"pipeline. [Source code]({REPO_URL})"
 )
 
@@ -179,9 +179,9 @@ with tab_now:
     else:
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Stations", f"{sel.station_id.nunique():,}")
-        k2.metric("Average", f"{sel.price_cents.mean():.1f} c/L")
-        k3.metric("Cheapest", f"{sel.price_cents.min():.1f} c/L")
-        k4.metric("Dearest", f"{sel.price_cents.max():.1f} c/L")
+        k2.metric("Average c/L", f"{sel.price_cents.mean():.1f}")
+        k3.metric("Cheapest c/L", f"{sel.price_cents.min():.1f}")
+        k4.metric("Dearest c/L", f"{sel.price_cents.max():.1f}")
 
         left, right = st.columns([3, 2], gap="large")
         with left:

@@ -1,8 +1,12 @@
 # Hosted dashboard (Streamlit)
 
-A public web page with live NSW fuel prices, read straight from the Snowflake marts. Airflow pushes a fresh
-FuelCheck snapshot to Snowflake daily and dbt rebuilds the marts, so nothing has to run on a laptop for the
-page to stay current.
+**<https://nsw-fuel-price-pipeline.streamlit.app/>**
+
+A public web page of NSW fuel prices, read straight from the Snowflake marts. The page is always available, but
+its data is only as fresh as the last Airflow run: the daily DAG (FuelCheck → Snowflake → dbt) runs in local
+Docker, so prices stop updating while that machine is off. The page shows the snapshot time.
+
+It also depends on the Snowflake trial: when the trial ends, the page can't load data.
 
 - **Current prices:** map coloured cheapest → dearest, the 25 cheapest stations, average price by brand.
   Filters for fuel, brand, suburb/postcode, and hiding stale prices.
@@ -36,6 +40,6 @@ Locally you can use your own user with `role = "BI_READER"` and `private_key_fil
    - **Advanced settings → Python version:** 3.12
    - **Secrets:** paste the block from `.streamlit/secrets.toml.example` with `user = "STREAMLIT_READER"`
      and the full contents of the service user's `.p8` file in `private_key` (keep the BEGIN/END lines).
-3. **Deploy.** The app gets a `*.streamlit.app` URL; add it to the main README.
+3. **Deploy.** This deployment: <https://nsw-fuel-price-pipeline.streamlit.app/>. Pushes to `master` redeploy it automatically.
 
 Free apps go to sleep after a few days without visitors and wake when someone opens the link (about 30 s).
