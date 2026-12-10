@@ -26,6 +26,8 @@ flowchart LR
   MARTS --> WEB["Streamlit<br/>web dashboard"]
   AF["Airflow DAG<br/>hourly"] -.-> CLIENT
   AF -.-> DBT
+  GH["GitHub Actions<br/>daily"] -. "live pull" .-> SF
+  GH -.-> DBT
 ```
 
 ## Dashboard
@@ -52,6 +54,7 @@ Power BI on the Snowflake marts ([`powerbi/`](powerbi/README.md)):
 | Power BI dashboard | `powerbi/` | Done: current-prices and trends pages on Snowflake, via a read-only role + token |
 | Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker. Hourly API → Postgres → `dbt build`; daily push to Snowflake + `dbt build --target snowflake` (sample file without API keys) |
 | Hosted web dashboard (Streamlit on the Snowflake marts) | `dashboard/` | Done: live at <https://nsw-fuel-price-pipeline.streamlit.app/>, via a read-only service user |
+| Scheduled cloud refresh (FuelCheck → Snowflake → dbt) | `.github/workflows/refresh.yml` | Built, tested end to end locally; needs the repo secrets (see [`dashboard/`](dashboard/README.md)) |
 | CI | `.github/workflows/ci.yml` | Every push: pytest, sample load into a fresh Postgres (idempotency checked), `dbt build`, Snowflake `dbt parse` |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 

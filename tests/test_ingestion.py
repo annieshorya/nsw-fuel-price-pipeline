@@ -52,6 +52,30 @@ def test_airflow_dag_files_are_valid_python():
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
+def test_live_snapshot_rejects_a_short_pull(monkeypatch):
+    import pytest
+    from warehouse.snowflake import push_latest_snapshot as push
+
+    rows = to_records(PAYLOAD)
+    with pytest.raises(RuntimeError, match="only 2 rows"):
+        push.live_snapshot(pull=lambda: rows)
+    monkeypatch.setattr(push, "MIN_LIVE_ROWS", 2)
+    source, loaded = push.live_snapshot(pull=lambda: rows)
+    assert source.startswith("api_pull_") and len(loaded) == 2
+    assert loaded[0][COLUMNS.index("fueltype")] == "U91"
+
+
+def test_only_newer_snapshots_are_loaded():
+    from warehouse.snowflake.push_latest_snapshot import is_newer
+
+    newest = "api_pull_20261210T022712Z"
+    assert is_newer("fuelPrice_data", None)                  # empty warehouse: anything goes
+    assert is_newer("api_pull_20261211T201700Z", newest)
+    assert not is_newer(newest, newest)                      # already loaded
+    assert not is_newer("api_pull_20261209T000000Z", newest)
+    assert not is_newer("fuelPrice_data", newest)            # the sample never replaces live data
+
+
 class FakeS3:
     def __init__(self):
         self.calls = []

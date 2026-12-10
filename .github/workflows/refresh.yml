@@ -1,0 +1,68 @@
+# Daily refresh: FuelCheck API -> Snowflake RAW -> dbt build (staging, marts, tests).
+# Keeps the web dashboard and Power BI current with nothing running locally.
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   FUELCHECK_API_KEY, FUELCHECK_AUTH_HEADER, SNOWFLAKE_ACCOUNT, SNOWFLAKE_PRIVATE_KEY
+# SNOWFLAKE_PRIVATE_KEY is the key of the limited FUEL_LOADER_SVC user
+# (warehouse/snowflake/08_refresh_loader.sql), never a personal key.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "17 20 * * *"   # 20:17 UTC = early morning in Sydney (off the hour, when GitHub is busiest)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNOWFLAKE_USER: FUEL_LOADER_SVC
+      SNOWFLAKE_ROLE: FUEL_LOADER
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-refresh.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-refresh.txt
+
+      - name: Write the Snowflake key to a private temp file
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SNOWFLAKE_PRIVATE_KEY" ]; then
+            echo "::error::SNOWFLAKE_PRIVATE_KEY secret is not set"; exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/sf_key.p8"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$RUNNER_TEMP/sf_key.p8" >> "$GITHUB_ENV"
+
+      - name: FuelCheck API -> Snowflake RAW
+        env:
+          FUELCHECK_API_KEY: ${{ secrets.FUELCHECK_API_KEY }}
+          FUELCHECK_AUTH_HEADER: ${{ secrets.FUELCHECK_AUTH_HEADER }}
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+        run: python warehouse/snowflake/push_latest_snapshot.py --live
+
+      - name: dbt build (Snowflake)
+        working-directory: dbt/fuel_dbt
+        env:
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+        run: |
+          cp profiles.yml.example profiles.yml
+          dbt build --profiles-dir . --target snowflake
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sf_key.p8"

@@ -2,9 +2,9 @@
 
 **<https://nsw-fuel-price-pipeline.streamlit.app/>**
 
-A public web page of NSW fuel prices, read straight from the Snowflake marts. The page is always available, but
-its data is only as fresh as the last Airflow run: the daily DAG (FuelCheck → Snowflake → dbt) runs in local
-Docker, so prices stop updating while that machine is off. The page shows the snapshot time.
+A public web page of NSW fuel prices, read straight from the Snowflake marts. A scheduled GitHub
+Actions job ([`refresh.yml`](../.github/workflows/refresh.yml), about 20:17 UTC daily: FuelCheck → Snowflake → dbt)
+refreshes the data, so nothing has to run locally. It needs the repository secrets below. The page shows the snapshot time.
 
 It also depends on the Snowflake trial: when the trial ends, the page can't load data.
 
@@ -41,5 +41,18 @@ Locally you can use your own user with `role = "BI_READER"` and `private_key_fil
    - **Secrets:** paste the block from `.streamlit/secrets.toml.example` with `user = "STREAMLIT_READER"`
      and the full contents of the service user's `.p8` file in `private_key` (keep the BEGIN/END lines).
 3. **Deploy.** This deployment: <https://nsw-fuel-price-pipeline.streamlit.app/>. Pushes to `master` redeploy it automatically.
+
+## Daily refresh (GitHub Actions)
+
+1. Run [`08_refresh_loader.sql`](../warehouse/snowflake/08_refresh_loader.sql) with the public key of a new key pair.
+   It creates `FUEL_LOADER_SVC`, which can only add snapshots to `RAW` and rebuild `STAGING` and `MARTS`.
+2. Add four secrets under **Settings → Secrets and variables → Actions**: `FUELCHECK_API_KEY`,
+   `FUELCHECK_AUTH_HEADER`, `SNOWFLAKE_ACCOUNT`, and `SNOWFLAKE_PRIVATE_KEY` (the whole `.p8`, BEGIN/END lines included).
+3. **Actions → Refresh data → Run workflow** to test it.
+
+A pull with under 5,000 rows fails the run rather than replacing good prices, and an older snapshot never replaces
+a newer one. GitHub pauses schedules on public repos after 60 days without activity; re-enable it on the Actions tab.
+
+## Sleep
 
 Free apps go to sleep after a few days without visitors and wake when someone opens the link (about 30 s).

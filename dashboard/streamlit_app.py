@@ -2,8 +2,8 @@
 NSW fuel prices: hosted Streamlit dashboard on the Snowflake marts.
 
 Reads FUEL_DB.MARTS as the read-only BI_READER role (key-pair auth). The page itself
-needs nothing running locally; its data is as fresh as the last run of the Airflow DAG
-(local Docker) that pushes a FuelCheck snapshot and rebuilds the marts. Query results
+needs nothing running locally; a daily GitHub Actions job
+(.github/workflows/refresh.yml) loads a FuelCheck snapshot and rebuilds the marts. Query results
 are cached for an hour, so visitors share them and the warehouse wakes rarely.
 
 Run locally:   cd dashboard && streamlit run streamlit_app.py
@@ -143,7 +143,7 @@ fuel_label = dict(zip(fuels.fuel_code, fuels.fuel_name))
 
 st.title("⛽ NSW fuel prices")
 st.caption(
-    f"FuelCheck data as at **{snapshot:%d %b %Y, %H:%M} UTC**, loaded by an Airflow → Snowflake → dbt "
+    f"FuelCheck data as at **{snapshot:%d %b %Y, %H:%M} UTC**, loaded by a FuelCheck → Snowflake → dbt "
     f"pipeline. [Source code]({REPO_URL})"
 )
 

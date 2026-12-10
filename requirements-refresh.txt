@@ -1,0 +1,4 @@
+# What the scheduled refresh needs (.github/workflows/refresh.yml): FuelCheck API -> Snowflake -> dbt
+requests>=2.31
+dbt-core>=1.10
+dbt-snowflake>=1.10

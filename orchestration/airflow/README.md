@@ -14,8 +14,11 @@ Retries (2, five minutes apart), run history and logs replace the `while True: s
 `dags/fuel_snowflake_daily.py` runs once a day (20:00 UTC, early morning in Sydney) so the dashboard sees live data:
 
 1. **push_snapshot**: copies the newest snapshot from Postgres into Snowflake `RAW.API_PRICE_SNAPSHOT`
-   (`warehouse/snowflake/push_latest_snapshot.py`; does nothing if that snapshot is already there).
+   (`warehouse/snowflake/push_latest_snapshot.py`; does nothing if Snowflake already has that snapshot or a newer one).
 2. **dbt_build_snowflake**: `dbt build --target snowflake`, so the marts Power BI reads are rebuilt and tested.
+
+The hosted dashboard is refreshed by GitHub Actions instead (`.github/workflows/refresh.yml`); this DAG is the local
+equivalent. Running both is safe, as an older snapshot never replaces a newer one, but it is extra Snowflake use.
 
 Daily rather than hourly keeps Snowflake credit use low. Both tasks are **skipped** (not failed) when
 `SNOWFLAKE_ACCOUNT` or the key file is missing.
