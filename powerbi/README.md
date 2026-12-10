@@ -2,7 +2,16 @@
 
 Built on the Snowflake `MARTS` star schema (see [`../warehouse/README.md`](../warehouse/README.md)).
 
-> Screenshots go in `powerbi/screenshots/` and the report file is `powerbi/nsw_fuel_prices.pbix`.
+Report file: [`fuel_dashboard.pbix`](fuel_dashboard.pbix) (Import mode; data as of the last refresh).
+
+**Current prices** (API snapshot, May 2025): station map, cheapest stations, average price by brand.
+
+![Current prices page](screenshots/01_current_prices.png)
+
+**Trends** (price history, Aug–Nov 2026): daily average price, when stations change prices, and how each
+weekday compares with the weekly average (Monday is cheapest, Thursday dearest).
+
+![Trends page](screenshots/02_trends.png)
 
 ## 1. Install
 
@@ -111,6 +120,6 @@ Price Changes = COUNTROWS ( FCT_PRICE_CHANGE )
 
 ## 6. Save and publish to GitHub
 
-- *File → Save as* → `powerbi/nsw_fuel_prices.pbix` inside this repo.
+- *File → Save as* → `powerbi/fuel_dashboard.pbix` inside this repo.
 - Screenshot each page (Win + Shift + S) into `powerbi/screenshots/` and add them to this README —
   most reviewers won't open a `.pbix`, but they will look at a picture.

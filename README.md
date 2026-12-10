@@ -25,6 +25,14 @@ flowchart LR
   AF -.-> DBT
 ```
 
+## Dashboard
+
+Power BI on the Snowflake marts ([`powerbi/`](powerbi/README.md)):
+
+![Current prices: station map, cheapest stations, average price by brand](powerbi/screenshots/01_current_prices.png)
+
+![Trends: daily average price Aug–Nov 2026, price changes by weekday and brand](powerbi/screenshots/02_trends.png)
+
 ## Status
 
 | Layer | Folder | Status |
@@ -35,7 +43,7 @@ flowchart LR
 | dbt models (staging → star schema) + data tests | `dbt/fuel_dbt/` | Done on Postgres: 16 data tests pass on the sample snapshot |
 | Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Done, running on a Snowflake trial (10,432 rows loaded) |
 | dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass with 4 months of price history (537k price changes) |
-| Power BI dashboard | `powerbi/` | Page 1 (current prices) built on Snowflake via a read-only role + token; trends page next |
+| Power BI dashboard | `powerbi/` | Done: current-prices and trends pages on Snowflake, via a read-only role + token |
 | Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker runs extract → load → `dbt build` hourly (sample file without API keys) |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 
