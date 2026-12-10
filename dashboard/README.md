@@ -8,7 +8,7 @@ refreshes the data, so nothing has to run locally. It needs the repository secre
 
 It also depends on the Snowflake trial: when the trial ends, the page can't load data.
 
-- **Find fuel:** search a suburb and distance to get the five cheapest stations with directions. The map is coloured
+- **Find fuel:** search a suburb and distance to get the five cheapest stations with directions, plus nearby suburbs and their cheapest price (tap to narrow). The map is coloured
   blue (cheaper than average) to orange (dearer); click a station for all its prices. The headline cards show the
   cheapest and average price and the saving on a tank.
 - **Trends (Aug–Nov 2026):** compare up to four fuels over time, plus price by weekday and when stations change prices.

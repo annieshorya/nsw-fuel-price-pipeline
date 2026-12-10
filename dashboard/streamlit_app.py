@@ -245,6 +245,18 @@ def time_ago(ts) -> str:
     return f"{minutes // 1440} days ago"
 
 
+MAX_NEARBY = 16
+
+
+def nearby_suburbs(near: pd.DataFrame, home: str, home_centre) -> pd.DataFrame:
+    """The searched suburb, then its nearest neighbours: cheapest price and distance for each."""
+    s = (near.dropna(subset=["place"]).groupby("place")
+         .agg(price=("price_cents", "min"), lat=("latitude", "median"), lon=("longitude", "median")))
+    s["km"] = distance_km(s.lat.astype(float), s.lon.astype(float), *home_centre)
+    s.loc[s.index == home, "km"] = 0.0
+    return s.sort_values("km").head(MAX_NEARBY)
+
+
 # --------------------------------------------------------------------------- sections
 @st.fragment
 def find_fuel(sel: pd.DataFrame, fuel: str, centre, radius: int) -> None:
@@ -261,7 +273,7 @@ def find_fuel(sel: pd.DataFrame, fuel: str, centre, radius: int) -> None:
             view = pdk.ViewState(latitude=-33.3, longitude=149.9, zoom=5.4)
         else:
             view = pdk.ViewState(latitude=centre[0], longitude=centre[1],
-                                 zoom={5: 11.3, 10: 10.4, 25: 9.1, 50: 8.1}[radius])
+                                 zoom={3: 12.2, 5: 11.5, 10: 10.4, 25: 9.1, 50: 8.1}[radius])
         common = dict(get_position="[longitude, latitude]", pickable=True, auto_highlight=True)
         layers = [
             pdk.Layer("ScatterplotLayer", id="stations", data=m, get_fill_color="colour", get_radius=500,
@@ -479,8 +491,8 @@ f1, f2, f3 = st.columns([3, 2, 1.2], vertical_alignment="bottom")
 with f1:
     place = st.selectbox("Near", list(centres.index), index=None, placeholder="All of NSW: type a suburb or postcode")
 with f2:
-    radius = st.segmented_control("Within", [5, 10, 25, 50], default=10, format_func=lambda r: f"{r} km",
-                                  disabled=place is None, key="radius") or 10
+    radius = st.segmented_control("Within", [3, 5, 10, 25, 50], default=5, format_func=lambda r: f"{r} km",
+                                  disabled=place is None, key="radius") or 5
 with f3:
     with st.popover("More options", icon=":material/tune:", width="stretch"):
         brands = st.multiselect("Brands", sorted(prices[prices.fuel_code == fuel].brand.dropna().unique()),
@@ -493,11 +505,19 @@ if brands:
     sel = sel[sel.brand.isin(brands)]
 if hide_stale:
     sel = sel[~sel.is_stale.astype(bool)]
-centre = None
+centre, only = None, []
 if place:
     centre = (float(centres.loc[place, "latitude"]), float(centres.loc[place, "longitude"]))
     km = distance_km(sel.latitude.astype(float), sel.longitude.astype(float), *centre)
-    sel = sel.assign(km=km)[km <= radius]
+    sel = sel.assign(km=km, place=sel.suburb + " " + sel.postcode.astype(str))[km <= radius]
+    suburbs = nearby_suburbs(sel, place, centre)
+    if not suburbs.empty:
+        only = st.pills(
+            f"Nearby suburbs and their cheapest {short(fuel)} (all included; tap to show only some)",
+            list(suburbs.index), selection_mode="multi", key=f"nearby_{fuel}_{place}_{radius}",
+            format_func=lambda s: f"{s.rsplit(' ', 1)[0]} · {suburbs.price.get(s, 0):.1f}")
+        if only:
+            sel = sel[sel.place.isin(only)]
 
 if sel.empty:
     st.info(f"No {short(fuel)} prices match. Try a wider distance, another fuel, or fewer brands.")
@@ -508,7 +528,7 @@ else:
     cards = [
         card("Cheapest", f"{best.price_cents:.1f} <small>c/L</small>", f"{esc(best.station_name)}, {esc(best.suburb)}"),
         card("Average", f"{average:.1f} <small>c/L</small>",
-             f"{len(sel):,} station{'s' if len(sel) != 1 else ''}" + (f" within {radius} km" if place else " in NSW and ACT")),
+             f"{len(sel):,} station{'s' if len(sel) != 1 else ''}" + (" in the chosen suburbs" if only else f" within {radius} km" if place else " in NSW and ACT")),
         card(f"Saving on {tank} L", f"&#36;{saving:.2f}", "cheapest vs average station"),
     ]
     week = week_for(fuel)
