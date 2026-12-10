@@ -5,4 +5,4 @@ FROM apache/airflow:3.4.0
 RUN pip install --no-cache-dir "psycopg2-binary>=2.9" "requests>=2.31" "python-dotenv>=1.0"
 
 RUN python -m venv /home/airflow/dbt-venv \
- && /home/airflow/dbt-venv/bin/pip install --no-cache-dir "dbt-core>=1.10" "dbt-postgres>=1.9"
+ && /home/airflow/dbt-venv/bin/pip install --no-cache-dir "dbt-core>=1.10" "dbt-postgres>=1.9" "dbt-snowflake>=1.10"

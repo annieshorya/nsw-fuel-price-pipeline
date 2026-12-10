@@ -1,0 +1,8 @@
+# Just what CI needs (requirements.txt also pulls in Streamlit, pandas, plotting, etc.)
+requests>=2.31
+python-dotenv>=1.0
+psycopg2-binary>=2.9
+pytest>=7
+dbt-core>=1.10
+dbt-postgres>=1.9
+dbt-snowflake>=1.10

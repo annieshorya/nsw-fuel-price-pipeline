@@ -9,8 +9,8 @@ scheduled, retryable, observable job.
 
 Runs in the `airflow` service of docker-compose.yml (`docker compose --profile
 airflow up -d`), which mounts the repo at FUEL_REPO and sets POSTGRES_* for the
-warehouse. With FUELCHECK_API_KEY / FUELCHECK_AUTH_HEADER set, each run loads a
-live API pull; without them it loads the repo's sample snapshot instead (a no-op
+warehouse. With FUELCHECK_API_KEY plus FUELCHECK_API_SECRET (or FUELCHECK_AUTH_HEADER)
+set, each run loads a live API pull; without them it loads the repo's sample snapshot instead (a no-op
 after the first run, since loads are idempotent), so the DAG can be demoed
 without API credentials.
 """
@@ -39,17 +39,12 @@ SAMPLE = Path(REPO) / "stage2-realtime-pipeline" / "sample-data" / "fuelPrice_da
 log = logging.getLogger(__name__)
 
 
-def _has_api_credentials() -> bool:
-    return bool(os.environ.get("FUELCHECK_API_KEY") and os.environ.get("FUELCHECK_AUTH_HEADER"))
-
-
 def extract_load(**context):
     sys.path.insert(0, REPO)
+    from ingestion.fuelcheck_client import has_credentials, pull_snapshot
     from warehouse.postgres.load_snapshot import connect, load_rows
 
-    if _has_api_credentials():
-        from ingestion.fuelcheck_client import pull_snapshot
-
+    if has_credentials():
         rows = pull_snapshot()
         if not rows:
             raise ValueError("FuelCheck returned no rows")

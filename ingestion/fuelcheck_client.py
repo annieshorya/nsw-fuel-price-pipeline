@@ -6,10 +6,12 @@ fetch + flatten logic lives in one place. It produces the same columns as the
 original stage-2 publisher (stage2-realtime-pipeline/src/publisher.py).
 
 Credentials come from environment variables (see stage2-realtime-pipeline/.env.example):
-    FUELCHECK_API_KEY, FUELCHECK_AUTH_HEADER
+    FUELCHECK_API_KEY plus either FUELCHECK_AUTH_HEADER ("Basic <base64>") or
+    FUELCHECK_API_SECRET, from which the header is built.
 """
 from __future__ import annotations
 
+import base64
 import os
 import uuid
 from datetime import datetime
@@ -25,9 +27,23 @@ COLUMNS = [
 ]
 
 
+def has_credentials(env=os.environ) -> bool:
+    """True when enough FUELCHECK_* variables are set to call the API."""
+    return bool(env.get("FUELCHECK_API_KEY")
+                and (env.get("FUELCHECK_AUTH_HEADER") or env.get("FUELCHECK_API_SECRET")))
+
+
+def auth_header_from_env(env=os.environ) -> str:
+    """FUELCHECK_AUTH_HEADER if set, else "Basic base64(api_key:api_secret)"."""
+    if env.get("FUELCHECK_AUTH_HEADER"):
+        return env["FUELCHECK_AUTH_HEADER"]
+    pair = f"{env['FUELCHECK_API_KEY']}:{env['FUELCHECK_API_SECRET']}".encode()
+    return "Basic " + base64.b64encode(pair).decode()
+
+
 def get_access_token(auth_header: str | None = None, timeout: int = 30) -> str:
     """Exchange the Basic auth header for a bearer token."""
-    auth_header = auth_header or os.environ["FUELCHECK_AUTH_HEADER"]
+    auth_header = auth_header or auth_header_from_env()
     resp = requests.get(TOKEN_URL, headers={"accept": "application/json", "Authorization": auth_header}, timeout=timeout)
     resp.raise_for_status()
     return resp.json()["access_token"]

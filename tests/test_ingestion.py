@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "cloud" / "aws" / "lambda_ingest"))
 
-from ingestion.fuelcheck_client import COLUMNS, to_records  # noqa: E402
+from ingestion.fuelcheck_client import COLUMNS, auth_header_from_env, has_credentials, to_records  # noqa: E402
 
 PAYLOAD = {
     "stations": [
@@ -28,6 +28,28 @@ def test_to_records_joins_prices_to_stations():
     assert len(rows) == 2                       # the price for an unknown station is dropped
     assert list(rows[0].keys()) == COLUMNS      # same columns as the publisher / raw table
     assert rows[0]["latitude"] == -33.9 and rows[0]["fueltype"] == "U91"
+
+
+def test_auth_header_built_from_key_and_secret():
+    env = {"FUELCHECK_API_KEY": "key", "FUELCHECK_API_SECRET": "secret"}
+    assert auth_header_from_env(env) == "Basic a2V5OnNlY3JldA=="          # base64("key:secret")
+    assert auth_header_from_env({**env, "FUELCHECK_AUTH_HEADER": "Basic x"}) == "Basic x"
+
+
+def test_has_credentials():
+    assert not has_credentials({})
+    assert not has_credentials({"FUELCHECK_API_KEY": "key"})
+    assert has_credentials({"FUELCHECK_API_KEY": "key", "FUELCHECK_API_SECRET": "secret"})
+    assert has_credentials({"FUELCHECK_API_KEY": "key", "FUELCHECK_AUTH_HEADER": "Basic x"})
+
+
+def test_airflow_dag_files_are_valid_python():
+    import ast
+
+    dags = sorted((ROOT / "orchestration" / "airflow" / "dags").glob("*.py"))
+    assert dags
+    for path in dags:
+        ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 class FakeS3:

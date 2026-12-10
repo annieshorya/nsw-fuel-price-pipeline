@@ -1,0 +1,79 @@
+# CI: unit tests + the full local warehouse build on every push and pull request.
+#   1. pytest (API client, Lambda handler, Airflow DAG file)
+#   2. load the repo sample snapshot into a throwaway Postgres (and check the load is idempotent)
+#   3. dbt build on Postgres: seed + models + all data tests
+#   4. dbt parse for the Snowflake target, so Snowflake-only models are checked too (no connection needed)
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fuel
+          POSTGRES_USER: fuel
+          POSTGRES_PASSWORD: fuel
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fuel -d fuel"
+          --health-interval 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: fuel
+      POSTGRES_USER: fuel
+      POSTGRES_PASSWORD: fuel
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-ci.txt
+
+      - name: Unit tests
+        run: pytest -q
+
+      - name: Load the sample snapshot into Postgres (twice, to check idempotency)
+        run: |
+          python warehouse/postgres/load_snapshot.py
+          python warehouse/postgres/load_snapshot.py | tee second_run.txt
+          grep -q "already loaded" second_run.txt
+
+      - name: dbt build (Postgres)
+        working-directory: dbt/fuel_dbt
+        run: |
+          cp profiles.yml.example profiles.yml
+          dbt build --profiles-dir .
+
+      - name: dbt parse (Snowflake target, no connection)
+        working-directory: dbt/fuel_dbt
+        env:
+          SNOWFLAKE_ACCOUNT: ci-placeholder
+          SNOWFLAKE_USER: ci
+          SNOWFLAKE_PRIVATE_KEY_PATH: /dev/null
+        run: dbt parse --profiles-dir . --target snowflake

@@ -60,11 +60,19 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fuel}
       # live API pulls: put these in .env; without them the DAG loads the repo sample file
       FUELCHECK_API_KEY: ${FUELCHECK_API_KEY:-}
+      FUELCHECK_API_SECRET: ${FUELCHECK_API_SECRET:-}
       FUELCHECK_AUTH_HEADER: ${FUELCHECK_AUTH_HEADER:-}
+      # daily push to Snowflake (fuel_snowflake_daily); skipped when these are empty
+      SNOWFLAKE_ACCOUNT: ${SNOWFLAKE_ACCOUNT:-}
+      SNOWFLAKE_USER: ${SNOWFLAKE_USER:-}
+      SNOWFLAKE_PRIVATE_KEY_PATH: /home/airflow/.snowflake/rsa_key.p8
+      SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${SNOWFLAKE_PRIVATE_KEY_PASSPHRASE:-}
     ports:
       - "8080:8080"
     volumes:
       - .:/opt/fuel-pipeline
+      # folder holding rsa_key.p8 (read-only); defaults to ~/.snowflake
+      - ${SNOWFLAKE_KEY_DIR:-~/.snowflake}:/home/airflow/.snowflake:ro
 
 volumes:
   pgdata:

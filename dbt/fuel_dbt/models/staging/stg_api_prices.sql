@@ -1,13 +1,33 @@
 -- Typed, cleaned, de-duplicated API snapshot (one row per station x fuel type).
+-- Only the most recent load is used: the raw table keeps every pull, but "current price"
+-- means the latest snapshot. (Otherwise a station or fuel missing from today's pull, e.g. a
+-- closed station, would keep showing its price from an older snapshot.)
 -- Bad rows are LABELLED in dq_issue, not dropped; marts keep dq_issue is null.
 -- Runs on Postgres and Snowflake: casts and regexes go through macros/ (adapter.dispatch).
 
 -- The raw AdBlue column was named differently in the two landing tables.
 {% set adblue_col = 'is_adblue_available' if target.type == 'snowflake' else 'isadblueavailable' %}
 
-with source as (
+with all_loads as (
 
     select * from {{ source('raw', 'api_price_snapshot') }}
+
+),
+
+latest_load as (
+
+    select _source_file as latest_source_file
+    from all_loads
+    order by _loaded_at desc
+    limit 1
+
+),
+
+source as (
+
+    select a.*
+    from all_loads a
+    join latest_load l on a._source_file = l.latest_source_file
 
 ),
 
@@ -39,7 +59,7 @@ typed as (
 
 deduped as (
 
-    -- several snapshots can be loaded: keep the newest price per station x fuel
+    -- guard against duplicate station x fuel rows within one snapshot: keep the newest
     select *
     from (
         select

@@ -1,5 +1,7 @@
 # NSW Fuel Price Data Pipeline
 
+[![CI](https://github.com/annieshorya/nsw-fuel-price-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/annieshorya/nsw-fuel-price-pipeline/actions/workflows/ci.yml)
+
 End-to-end data pipeline for live NSW fuel prices. It pulls station and price data from the
 NSW Government **FuelCheck API** (OAuth2), cleans it, streams it over **MQTT** to a real-time
 **Streamlit** map, and lands it in a warehouse (**PostgreSQL** locally, **Snowflake** in the
@@ -44,7 +46,8 @@ Power BI on the Snowflake marts ([`powerbi/`](powerbi/README.md)):
 | Snowflake warehouse (raw → staging → marts) | `warehouse/snowflake/` | Done, running on a Snowflake trial (10,432 rows loaded) |
 | dbt on Snowflake (`--target snowflake`, adds price-history models) | `dbt/fuel_dbt/` | Done: 39/39 pass with 4 months of price history (537k price changes) |
 | Power BI dashboard | `powerbi/` | Done: current-prices and trends pages on Snowflake, via a read-only role + token |
-| Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker runs extract → load → `dbt build` hourly (sample file without API keys) |
+| Airflow orchestration | `orchestration/airflow/`, `docker-compose.yml` | Done locally: Airflow 3.4 in Docker. Hourly API → Postgres → `dbt build`; daily push to Snowflake + `dbt build --target snowflake` (sample file without API keys) |
+| CI | `.github/workflows/ci.yml` | Every push: pytest, sample load into a fresh Postgres (idempotency checked), `dbt build`, Snowflake `dbt parse` |
 | AWS S3 + Lambda ingestion | `cloud/aws/` | Handler unit-tested, not yet deployed |
 
 ## Quick start (local warehouse, no API key needed)
@@ -120,9 +123,12 @@ Price history (Aug–Nov 2026, Snowflake):
 ## Tests
 
 ```bash
-pytest -q                                   # API client + Lambda handler
+pytest -q                                   # API client, auth header, Lambda handler, DAG files
 cd dbt/fuel_dbt && dbt test --profiles-dir .
 ```
+
+GitHub Actions runs the same checks on every push, against a throwaway Postgres
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Security
 
