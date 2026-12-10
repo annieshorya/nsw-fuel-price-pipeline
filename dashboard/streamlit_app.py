@@ -126,19 +126,19 @@ def data_quality() -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- look and feel
-CHEAP, MID, DEAR, ACCENT = "#338ced", "#8a93a6", "#e76624", "#f5b83d"   # blue = cheaper, orange = dearer
-INK, INK_SOFT = "#e8edf7", "#9fb0cc"
+CHEAP, MID, DEAR = "#257de0", "#a3abba", "#f47230"   # blue = cheaper, orange = dearer
+INK, INK_SOFT = "#14213d", "#5b6b86"
 
 # One colour per fuel, wherever it appears. B20 is left out of trends (one station).
 FUELS = {  # code: (short label, colour)
-    "U91": ("Unleaded 91", "#338ced"),
-    "E10": ("E10", "#e76624"),
-    "P95": ("Premium 95", "#00a888"),
-    "P98": ("Premium 98", "#d28e05"),
-    "DL": ("Diesel", "#e24d8b"),
-    "PDL": ("Premium Diesel", "#0aac23"),
-    "LPG": ("LPG", "#9887ef"),
-    "E85": ("E85", "#eb6263"),
+    "U91": ("Unleaded 91", "#257de0"),
+    "E10": ("E10", "#f47230"),
+    "P95": ("Premium 95", "#00b894"),
+    "P98": ("Premium 98", "#f2a600"),
+    "DL": ("Diesel", "#ee7fac"),
+    "PDL": ("Premium Diesel", "#008a17"),
+    "LPG": ("LPG", "#6a4ce2"),
+    "E85": ("E85", "#ec4647"),
     "B20": ("Biodiesel 20", MID),
 }
 MAX_TREND_FUELS = 4
@@ -147,43 +147,44 @@ DAY_FULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 CSS = """
 <style>
 [data-testid="stMainBlockContainer"] {max-width: 1320px; padding-top: 4rem; padding-bottom: 3rem;}
-.hero {border-radius: 20px; padding: 1.6rem 1.8rem; margin-bottom: .4rem; border: 1px solid #2a3b5e;
-  background: radial-gradient(circle at 88% 15%, rgba(245,184,61,.30), transparent 42%),
-              radial-gradient(circle at 10% 110%, rgba(51,140,237,.38), transparent 50%), #111a2e;}
-.hero .h {font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.15; color: #fff;}
-.hero .s {color: #c3d0e6; margin-top: .35rem; font-size: 1.02rem;}
+.hero {border-radius: 20px; padding: 1.6rem 1.8rem; margin-bottom: .4rem; border: 1px solid #d3e0f3;
+  background: radial-gradient(circle at 88% 15%, rgba(245,184,61,.38), transparent 45%),
+              radial-gradient(circle at 10% 110%, rgba(37,125,224,.24), transparent 55%), #eef5fe;}
+.hero .h {font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 700; line-height: 1.15; color: #14213d;}
+.hero .s {color: #44546f; margin-top: .35rem; font-size: 1.02rem;}
 .pill {display: inline-flex; align-items: center; gap: .5rem; margin-top: .9rem; padding: .25rem .8rem;
-  border-radius: 999px; background: rgba(255,255,255,.08); color: #e8edf7; font-size: .86rem;}
+  border-radius: 999px; background: rgba(255,255,255,.8); color: #14213d; font-size: .86rem;}
 .dot {width: 8px; height: 8px; border-radius: 50%; background: #f5b83d; animation: pulse 2s infinite;}
 @keyframes pulse {0% {box-shadow: 0 0 0 0 rgba(245,184,61,.6);} 70%,100% {box-shadow: 0 0 0 9px rgba(245,184,61,0);}}
-.kpis {display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .9rem; margin: .4rem 0 .8rem;}
-.card {background: #131d33; border: 1px solid #26345a; border-radius: 16px; padding: 1rem 1.15rem;
+.kpis {display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: .9rem; margin: .4rem 0 .8rem;}
+.card {background: #ffffff; border: 1px solid #dbe4f0; border-radius: 16px; padding: 1rem 1.15rem;
   transition: transform .18s ease, border-color .18s ease; animation: rise .45s ease both;}
+.card, .stn {box-shadow: 0 2px 10px rgba(20,33,61,.06);}
 .card:hover {transform: translateY(-3px); border-color: #f5b83d;}
-.card .l {color: #9fb0cc; font-size: .86rem;}
-.card .v {color: #fff; font-size: 1.9rem; font-weight: 700; line-height: 1.25;}
-.card .v small {font-size: .95rem; font-weight: 500; color: #9fb0cc;}
-.card .d {color: #c3d0e6; font-size: .88rem;}
+.card .l {color: #5b6b86; font-size: .86rem;}
+.card .v {color: #14213d; font-size: 1.9rem; font-weight: 700; line-height: 1.25;}
+.card .v small {font-size: .95rem; font-weight: 500; color: #5b6b86;}
+.card .d {color: #44546f; font-size: .88rem;}
 @keyframes rise {from {opacity: 0; transform: translateY(8px);} to {opacity: 1; transform: none;}}
-.stn {display: flex; align-items: center; gap: .85rem; background: #131d33; border: 1px solid #26345a;
+.stn {display: flex; align-items: center; gap: .85rem; background: #ffffff; border: 1px solid #dbe4f0;
   border-radius: 14px; padding: .65rem .9rem; margin-bottom: .5rem; transition: border-color .18s ease;}
 .stn:hover {border-color: #f5b83d;}
 .stn .r {flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center;
-  background: #22304f; color: #c3d0e6; font-weight: 600; font-size: .9rem;}
-.stn.first .r {background: #f5b83d; color: #14203a;}
+  background: #e6edf8; color: #44546f; font-weight: 600; font-size: .9rem;}
+.stn.first .r {background: #f5b83d; color: #14213d;}
 .stn .m {flex: 1; min-width: 0;}
-.stn .n {color: #fff; font-weight: 600; line-height: 1.25;}
-.stn .d, .stn .d a {color: #9fb0cc; font-size: .83rem;}
-.stn .p {flex: none; color: #fff; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums;}
-.sel {background: #1a2540; border: 1px solid #f5b83d; border-radius: 16px; padding: .9rem 1.1rem; margin-bottom: .9rem;}
-.sel .n {color: #fff; font-weight: 700; font-size: 1.05rem;}
-.sel .d, .sel .d a {color: #9fb0cc; font-size: .85rem;}
+.stn .n {color: #14213d; font-weight: 600; line-height: 1.25;}
+.stn .d, .stn .d a {color: #5b6b86; font-size: .83rem;}
+.stn .p {flex: none; color: #14213d; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums;}
+.sel {background: #fff8e6; border: 1px solid #f5b83d; border-radius: 16px; padding: .9rem 1.1rem; margin-bottom: .9rem;}
+.sel .n {color: #14213d; font-weight: 700; font-size: 1.05rem;}
+.sel .d, .sel .d a {color: #5b6b86; font-size: .85rem;}
 .chips {display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem;}
-.chip {background: #26345a; color: #e8edf7; border-radius: 999px; padding: .15rem .7rem; font-size: .84rem;}
-.legend {display: flex; align-items: center; gap: .6rem; color: #9fb0cc; font-size: .84rem; flex-wrap: wrap;}
+.chip {background: #e6edf8; color: #14213d; border-radius: 999px; padding: .15rem .7rem; font-size: .84rem;}
+.legend {display: flex; align-items: center; gap: .6rem; color: #5b6b86; font-size: .84rem; flex-wrap: wrap;}
 .legend i {display: inline-block; width: 120px; height: 8px; border-radius: 4px;
-  background: linear-gradient(90deg, #338ced, #8a93a6, #e76624);}
-.legend b {display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #f5b83d; margin-left: .6rem;}
+  background: linear-gradient(90deg, #257de0, #a3abba, #f47230);}
+.legend b {display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #14213d; margin-left: .6rem;}
 @media (max-width: 640px) {.kpis {grid-template-columns: 1fr 1fr; gap: .6rem;} .card {padding: .8rem .9rem;} .card .v {font-size: 1.45rem;} .hero {padding: 1.2rem;}}
 @media (prefers-reduced-motion: reduce) {.card, .dot {animation: none;} .card, .stn {transition: none;}}
 </style>
@@ -279,13 +280,13 @@ def find_fuel(sel: pd.DataFrame, fuel: str, centre, radius: int) -> None:
             pdk.Layer("ScatterplotLayer", id="stations", data=m, get_fill_color="colour", get_radius=500,
                       radius_min_pixels=4, radius_max_pixels=9, **common),
             pdk.Layer("ScatterplotLayer", id="top", data=top, get_fill_color="colour", stroked=True,
-                      get_line_color=[245, 184, 61], line_width_min_pixels=3, get_radius=1200,
+                      get_line_color=[20, 33, 61], line_width_min_pixels=3, get_radius=1200,
                       radius_min_pixels=8, radius_max_pixels=12, **common),
         ]
         picked = st.pydeck_chart(
             pdk.Deck(layers=layers, initial_view_state=view, map_style=None,
                      tooltip={"html": "<b>{station_name}</b><br/>{brand} · {suburb}<br/><b>{price_txt}</b> c/L",
-                              "style": {"backgroundColor": "#131d33", "color": INK, "borderRadius": "10px"}}),
+                              "style": {"backgroundColor": "#ffffff", "color": INK, "boxShadow": "0 2px 10px rgba(20,33,61,.2)", "borderRadius": "10px"}}),
             height=540, on_select="rerun", selection_mode="single-object",
             key=f"map_{fuel}_{centre}_{radius}", alt="Map of stations coloured by price",
         )
@@ -356,12 +357,9 @@ def trends(fuel: str) -> None:
         return
     trend = trend.assign(price_date=pd.to_datetime(trend.price_date))
     choices = [c for c in FUELS if c != "B20" and c in set(trend.fuel_code)]
-    c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-    with c1:
-        picked = st.pills("Compare fuels", choices, selection_mode="multi", format_func=short,
-                          default=[fuel] if fuel in choices else ["U91"], key=f"trend_{fuel}")
-    with c2:
-        span = st.segmented_control("Period", ["1 month", "2 months", "All"], default="All", key="span") or "All"
+    picked = st.pills("Compare fuels", choices, selection_mode="multi", format_func=short,
+                      default=[fuel] if fuel in choices else ["U91"], key=f"trend_{fuel}")
+    span = st.segmented_control("Period", ["1 month", "2 months", "All"], default="All", key="span") or "All"
     if not picked:
         st.info("Pick at least one fuel to compare.")
         return
@@ -375,10 +373,11 @@ def trends(fuel: str) -> None:
     if span != "All":
         t = t[t.price_date > last - pd.DateOffset(months=int(span[0]))]
 
+    st.caption("Average cents per litre, and the change over the chosen period")
     tiles = st.columns(MAX_TREND_FUELS)
     for col, code in zip(tiles, codes):
         s = t[t.fuel_code == code].sort_values("price_date").avg_price
-        col.metric(f"{short(code)}, {last:%d %b}", f"{s.iloc[-1]:.1f} c/L", f"{s.iloc[-1] - s.iloc[0]:+.1f} c/L over the period",
+        col.metric(f"{short(code)}, {last:%d %b}", f"{s.iloc[-1]:.1f}", f"{s.iloc[-1] - s.iloc[0]:+.1f} in period",
                    delta_color="inverse", border=True)
 
     st.subheader("Average daily price")
@@ -487,14 +486,14 @@ fuel = st.pills("Fuel", codes, default="U91", format_func=short, key="fuel") or 
 
 places = prices.dropna(subset=["suburb", "postcode", "latitude", "longitude"])
 centres = places.groupby(places.suburb + " " + places.postcode.astype(str))[["latitude", "longitude"]].median()
-f1, f2, f3 = st.columns([3, 2, 1.2], vertical_alignment="bottom")
+f1, f2, f3 = st.columns([2.2, 2.6, 1.1], vertical_alignment="bottom")
 with f1:
-    place = st.selectbox("Near", list(centres.index), index=None, placeholder="All of NSW: type a suburb or postcode")
+    place = st.selectbox("Near", list(centres.index), index=None, placeholder="Suburb or postcode")
 with f2:
-    radius = st.segmented_control("Within", [3, 5, 10, 25, 50], default=5, format_func=lambda r: f"{r} km",
+    radius = st.segmented_control("Within (km)", [3, 5, 10, 25, 50], default=5, format_func=str,
                                   disabled=place is None, key="radius") or 5
 with f3:
-    with st.popover("More options", icon=":material/tune:", width="stretch"):
+    with st.popover("Options", icon=":material/tune:", width="stretch"):
         brands = st.multiselect("Brands", sorted(prices[prices.fuel_code == fuel].brand.dropna().unique()),
                                 placeholder="All brands")
         tank = st.slider("Litres per fill-up", 20, 120, 50, 5)

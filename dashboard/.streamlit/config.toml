@@ -1,11 +1,11 @@
 [theme]
-base = "dark"
-primaryColor = "#f5b83d"
-backgroundColor = "#0b1220"
-secondaryBackgroundColor = "#131d33"
-textColor = "#e8edf7"
-borderColor = "#26345a"
-linkColor = "#7fb8f5"
+base = "light"
+primaryColor = "#1d63c4"
+backgroundColor = "#f7f9fc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#14213d"
+borderColor = "#d5deeb"
+linkColor = "#1d63c4"
 baseRadius = "large"
 showWidgetBorder = true
 font = "Outfit:https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap, sans-serif"
